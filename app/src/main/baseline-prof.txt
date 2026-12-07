@@ -1,8 +1,11 @@
+Lcom/termux/app/TermuxApplication;
+Lcom/termux/app/TermuxActivity;
+Lcom/termux/app/TermuxService;
+Lcom/termux/ui/AgentTermScreenKt;
+Lcom/termux/ui/topbar/TopBarKt;
+Lcom/termux/ui/topbar/SessionPillKt;
+Lcom/termux/ui/terminal/TerminalViewportKt;
+Lcom/termux/ui/actionbar/AgentActionBarKt;
 HSPLcom/termux/app/TermuxApplication;->onCreate()V
 HSPLcom/termux/app/TermuxActivity;->onCreate(Landroid/os/Bundle;)V
 HSPLcom/termux/app/TermuxService;->onCreate()V
-HSPLcom/termux/app/TermuxService;->createTermuxSession(Lcom/termux/shared/shell/command/ExecutionCommand;)Lcom/termux/shared/termux/shell/TermuxSession;
-HSPLcom/termux/ui/topbar/TopBarKt;->TopBar*
-HSPLcom/termux/ui/topbar/SessionPillKt;->SessionPill*
-HSPLcom/termux/ui/terminal/TerminalViewportKt;->TerminalViewport*
-HSPLcom/termux/ui/actionbar/AgentActionBarKt;->AgentActionBar*

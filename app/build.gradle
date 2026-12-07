@@ -142,6 +142,7 @@ dependencies {
     implementation "androidx.security:security-crypto:1.1.0-alpha06"
     implementation "androidx.profileinstaller:profileinstaller:1.4.1"
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.1"
+    implementation "com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava"
 
     implementation project(":terminal-view")
     implementation project(":termux-shared")

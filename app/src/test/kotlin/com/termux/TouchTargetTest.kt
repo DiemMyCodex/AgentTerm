@@ -1,5 +1,6 @@
 package com.termux
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -16,7 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28])
+@Config(sdk = [28], qualifiers = "w412dp-h915dp-xxhdpi")
 class TouchTargetTest {
 
     @get:Rule
@@ -26,28 +27,30 @@ class TouchTargetTest {
     fun actionBarAndTopBarMeetMinimumTouchTargets() {
         composeRule.setContent {
             AgentTermTheme {
-                TopBar(
-                    sessions = emptyList(),
-                    activeId = null,
-                    metricsText = null,
-                    onSelectSession = {},
-                    onCloseSession = {},
-                    onOpenLauncher = {},
-                    onOpenVault = {}
-                )
-                AgentActionBar(
-                    hasActiveSession = true,
-                    attachMode = AttachKind.Image,
-                    onAttachClick = {},
-                    onAttachToggleMode = {},
-                    onSendEscape = {},
-                    onSendTab = {},
-                    onSendCtrlC = {},
-                    onSendUp = {},
-                    onSendDown = {},
-                    onSendSlash = {},
-                    onPaste = {}
-                )
+                Column {
+                    TopBar(
+                        sessions = emptyList(),
+                        activeId = null,
+                        metricsText = null,
+                        onSelectSession = {},
+                        onCloseSession = {},
+                        onOpenLauncher = {},
+                        onOpenVault = {}
+                    )
+                    AgentActionBar(
+                        hasActiveSession = true,
+                        attachMode = AttachKind.Image,
+                        onAttachClick = {},
+                        onAttachToggleMode = {},
+                        onSendEscape = {},
+                        onSendTab = {},
+                        onSendCtrlC = {},
+                        onSendUp = {},
+                        onSendDown = {},
+                        onSendSlash = {},
+                        onPaste = {}
+                    )
+                }
             }
         }
 

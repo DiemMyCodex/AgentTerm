@@ -1,5 +1,8 @@
 package com.termux.ui.terminal
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -22,12 +25,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.ui.icons.Lucide
+import com.termux.ui.sheets.AppleEaseOut
+import com.termux.ui.sheets.isAnimatorEnabled
 import com.termux.ui.theme.AgentTypography
 import com.termux.ui.theme.Tokens
 
@@ -36,8 +42,15 @@ fun EmptyState(
     onLaunchAgent: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val animate = remember(context) { isAnimatorEnabled(context) }
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) Tokens.PRESS_SCALE else 1f,
+        animationSpec = if (animate) tween(90, easing = AppleEaseOut) else snap(),
+        label = "emptyBtnScale"
+    )
 
     Column(
         modifier = modifier
@@ -71,7 +84,6 @@ fun EmptyState(
             modifier = Modifier
                 .height(Tokens.touchTargetMin)
                 .graphicsLayer {
-                    val scale = if (isPressed) Tokens.PRESS_SCALE else 1f
                     scaleX = scale
                     scaleY = scale
                 }

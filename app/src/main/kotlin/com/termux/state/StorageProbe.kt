@@ -42,8 +42,8 @@ object StorageProbe {
     }
 
     fun installCommand(agent: Agent): String = when (agent) {
-        Agent.OpenCode -> "npm install -g opencode-ai"
-        Agent.ClaudeCode -> "npm install -g @anthropic-ai/claude-code"
-        Agent.Agy -> "npm install -g @google/antigravity-cli"
+        Agent.OpenCode -> "pkg upgrade -y && pkg install -y nodejs && npm install -g opencode-ai"
+        Agent.ClaudeCode -> "pkg upgrade -y && pkg install -y nodejs && npm install -g @anthropic-ai/claude-code"
+        Agent.Agy -> "pkg upgrade -y && pkg install -y nodejs && npm install -g @google/antigravity-cli"
     }
 }

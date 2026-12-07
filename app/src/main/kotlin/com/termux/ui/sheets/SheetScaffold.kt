@@ -7,7 +7,6 @@ import android.view.WindowManager
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -37,7 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -47,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -55,16 +55,12 @@ import com.termux.ui.theme.AgentTypography
 import com.termux.ui.theme.Tokens
 import kotlinx.coroutines.launch
 
-fun isAnimatorEnabled(context: Context): Boolean {
-    return try {
-        Settings.Global.getFloat(
-            context.contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f
-        ) > 0f
-    } catch (_: Throwable) {
-        true
-    }
+val AppleEaseOut = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+
+fun isAnimatorEnabled(context: Context): Boolean = try {
+    Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+} catch (_: Throwable) {
+    true
 }
 
 @Composable
@@ -82,21 +78,17 @@ fun SheetScaffold(
         DisposableEffect(context) {
             val activity = context as? Activity
             activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            onDispose {
-                activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            }
+            onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
         }
     }
 
     val progress = remember { Animatable(if (animate) 0f else 1f) }
-    var dragOffsetPx by remember { mutableFloatStateOf(0f) }
+    val dragOffsetPx = remember { Animatable(0f) }
+    var sheetHeightPx by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(animate) {
         if (animate) {
-            progress.animateTo(
-                targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.85f, stiffness = 520f)
-            )
+            progress.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 460f))
         } else {
             progress.snapTo(1f)
         }
@@ -105,10 +97,7 @@ fun SheetScaffold(
     val dismissAnimated: () -> Unit = {
         scope.launch {
             if (animate) {
-                progress.animateTo(
-                    targetValue = 0f,
-                    animationSpec = tween(durationMillis = 160, easing = CubicBezierEasing(0f, 0f, 0.2f, 1f))
-                )
+                progress.animateTo(0f, tween(durationMillis = 160, easing = CubicBezierEasing(0f, 0f, 0.2f, 1f)))
             }
             onDismiss()
         }
@@ -116,18 +105,21 @@ fun SheetScaffold(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val maxSheetHeight = maxHeight * 0.85f
-        val hiddenOffsetPx = with(density) { 420.dp.toPx() }
+        val fallbackOffsetPx = with(density) { 420.dp.toPx() }
         val stroke = Tokens.hairlineWidth(density)
-        val sheetShape = RoundedCornerShape(
-            topStart = Tokens.radiusSheetTop,
-            topEnd = Tokens.radiusSheetTop
-        )
+        val sheetShape = RoundedCornerShape(topStart = Tokens.radiusSheetTop, topEnd = Tokens.radiusSheetTop)
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind {
-                    drawRect(Tokens.scrim.copy(alpha = Tokens.scrim.alpha * progress.value))
+                    val hiddenRatio = if (sheetHeightPx > 0) {
+                        (dragOffsetPx.value / sheetHeightPx.toFloat()).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+                    val scrimAlpha = (progress.value * (1f - hiddenRatio * 0.6f)).coerceIn(0f, 1f)
+                    drawRect(Tokens.scrim.copy(alpha = Tokens.scrim.alpha * scrimAlpha))
                 }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -141,31 +133,45 @@ fun SheetScaffold(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .heightIn(max = maxSheetHeight)
+                .onSizeChanged { sheetHeightPx = it.height }
                 .graphicsLayer {
-                    val animOffset = (1f - progress.value) * hiddenOffsetPx
-                    translationY = animOffset + dragOffsetPx
+                    val travelPx = if (sheetHeightPx > 0) sheetHeightPx.toFloat() else fallbackOffsetPx
+                    translationY = (1f - progress.value) * travelPx + dragOffsetPx.value
+                    alpha = (0.90f + 0.10f * progress.value).coerceIn(0f, 1f)
                 }
                 .clip(sheetShape)
                 .background(Tokens.surface)
                 .border(width = stroke, color = Tokens.hairlineSheet, shape = sheetShape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {}
-                )
-                .pointerInput(Unit) {
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
+                .pointerInput(animate) {
                     detectVerticalDragGestures(
                         onVerticalDrag = { _, dragAmount ->
-                            dragOffsetPx = (dragOffsetPx + dragAmount).coerceAtLeast(0f)
-                        },
-                        onDragEnd = {
-                            if (dragOffsetPx > 140f) {
-                                dismissAnimated()
-                            } else {
-                                dragOffsetPx = 0f
+                            scope.launch {
+                                dragOffsetPx.snapTo((dragOffsetPx.value + dragAmount).coerceAtLeast(0f))
                             }
                         },
-                        onDragCancel = { dragOffsetPx = 0f }
+                        onDragEnd = {
+                            if (dragOffsetPx.value > 140f) {
+                                dismissAnimated()
+                            } else {
+                                scope.launch {
+                                    if (animate) {
+                                        dragOffsetPx.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 520f))
+                                    } else {
+                                        dragOffsetPx.snapTo(0f)
+                                    }
+                                }
+                            }
+                        },
+                        onDragCancel = {
+                            scope.launch {
+                                if (animate) {
+                                    dragOffsetPx.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 520f))
+                                } else {
+                                    dragOffsetPx.snapTo(0f)
+                                }
+                            }
+                        }
                     )
                 }
                 .navigationBarsPadding()
@@ -202,10 +208,10 @@ fun SheetPrimaryButton(
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed && enabled && !isLoading) Tokens.PRESS_SCALE else 1f,
-        animationSpec = if (animate) tween(90, easing = FastOutSlowInEasing) else snap(),
+        animationSpec = if (animate) tween(90, easing = AppleEaseOut) else snap(),
         label = "sheetButtonScale"
     )
-    val labelSpec = if (animate) tween<Float>(120, easing = FastOutSlowInEasing) else snap()
+    val labelSpec = if (animate) tween<Float>(120, easing = AppleEaseOut) else snap()
 
     Box(
         modifier = modifier

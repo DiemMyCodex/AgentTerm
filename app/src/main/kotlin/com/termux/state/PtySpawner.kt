@@ -1,5 +1,6 @@
 package com.termux.state
 
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import com.termux.app.TermuxService
@@ -58,5 +59,11 @@ object PtySpawner {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
         val text = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
         if (!text.isNullOrEmpty()) session.emulator?.paste(text) ?: session.write(text)
+    }
+
+    fun copyToClipboard(context: Context, text: String?) {
+        if (text.isNullOrEmpty()) return
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        cm.setPrimaryClip(ClipData.newPlainText("terminal", text))
     }
 }

@@ -80,6 +80,15 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
             updateSession(id) { it.copy(pty = PtyState.Exited(exitCode)) }
             if (exitCode != 0) emitHaptic(isError = true)
         }
+
+        override fun onCopyTextToClipboard(session: TerminalSession, text: String?) {
+            PtySpawner.copyToClipboard(getApplication(), text)
+            if (!text.isNullOrEmpty()) emitHaptic(isError = false)
+        }
+        override fun onPasteTextFromClipboard(session: TerminalSession?) {
+            val target = session ?: _uiState.value.activeId?.let { sessionBindings[it] } ?: return
+            PtySpawner.pasteClipboard(getApplication(), target)
+        }
     }
 
     private val serviceListener = object : TermuxService.SessionEventsListener {
@@ -221,13 +230,8 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
         _uiState.value.activeSession?.let { attachmentCoordinator.removeAttachment(it, attachmentId) }
     fun sendRaw(bytes: String) { _uiState.value.activeId?.let { sessionBindings[it]?.write(bytes) } }
 
-    fun sendArrow(up: Boolean) {
-        _uiState.value.activeId?.let { sessionBindings[it] }?.let { PtySpawner.sendArrow(it, up) }
-    }
-
-    fun pasteClipboard() {
-        _uiState.value.activeId?.let { sessionBindings[it] }?.let { PtySpawner.pasteClipboard(getApplication(), it) }
-    }
+    fun sendArrow(up: Boolean) { _uiState.value.activeId?.let { sessionBindings[it] }?.let { PtySpawner.sendArrow(it, up) } }
+    fun pasteClipboard() { _uiState.value.activeId?.let { sessionBindings[it] }?.let { PtySpawner.pasteClipboard(getApplication(), it) } }
 
     fun loadVault() = vaultCoordinator.load()
     fun saveVaultProfile(id: String?, name: String, baseUrl: String, apiKey: String) = vaultCoordinator.save(id, name, baseUrl, apiKey)
@@ -264,8 +268,7 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private fun missingCommandOrNull(agent: Agent): String? =
-        PtySpawner.missingInstallCommand(homePath, agent)
+    private fun missingCommandOrNull(agent: Agent): String? = PtySpawner.missingInstallCommand(homePath, agent)
 
     private fun markAlive(session: TerminalSession) {
         val id = idForSession(session) ?: return
@@ -274,18 +277,13 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun emitHaptic(isError: Boolean) = _uiState.update { it.copy(hapticEvent = HapticEvent(System.nanoTime(), isError)) }
-
     private fun insertPathToPty(sessionId: String, agent: Agent, path: String) {
         val formatted = AttachInsertFormat.format(agent, path)
         sessionBindings[sessionId]?.let { it.emulator?.paste(formatted) ?: it.write(formatted) }
     }
-
     private fun updateSession(id: String, transform: (SessionUi) -> SessionUi) {
         _uiState.update { state -> state.copy(sessions = state.sessions.map { if (it.id == id) transform(it) else it }) }
     }
-
-    private fun idForSession(session: TerminalSession): String? =
-        sessionBindings.entries.firstOrNull { it.value === session }?.key
-
+    private fun idForSession(session: TerminalSession): String? = sessionBindings.entries.firstOrNull { it.value === session }?.key
     private fun defaultProjects(): List<String> = listOf("/sdcard/Documents/AntigravityX/workspaces", homePath)
 }

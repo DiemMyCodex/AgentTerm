@@ -1,9 +1,14 @@
 package com.termux.ui.sheets
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,10 +22,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -36,6 +46,8 @@ import com.termux.ui.theme.Tokens
 
 @Composable
 fun AgentOptionRow(agent: Agent, selected: Boolean, stroke: Dp, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val animate = remember(context) { isAnimatorEnabled(context) }
     val shape = RoundedCornerShape(Tokens.radiusChip)
     val title = when (agent) {
         Agent.OpenCode -> stringResource(R.string.agent_opencode)
@@ -45,10 +57,21 @@ fun AgentOptionRow(agent: Agent, selected: Boolean, stroke: Dp, onClick: () -> U
     val borderWidth = if (selected) 1.dp else stroke
     val borderColor = if (selected) Tokens.accent else Tokens.hairline
     val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) Tokens.PRESS_SCALE else 1f,
+        animationSpec = if (animate) tween(90, easing = AppleEaseOut) else snap(),
+        label = "agentRowScale"
+    )
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(shape)
             .background(Tokens.elevated)
             .border(width = borderWidth, color = borderColor, shape = shape)
@@ -86,12 +109,25 @@ fun PickerRow(
     trailingDescription: String?,
     onClick: () -> Unit
 ) {
+    val context = LocalContext.current
+    val animate = remember(context) { isAnimatorEnabled(context) }
     val shape = RoundedCornerShape(Tokens.radiusChip)
     val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) Tokens.PRESS_SCALE else 1f,
+        animationSpec = if (animate) tween(90, easing = AppleEaseOut) else snap(),
+        label = "pickerRowScale"
+    )
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(Tokens.touchTargetMin)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(shape)
             .background(Tokens.elevated)
             .border(width = stroke, color = Tokens.hairline, shape = shape)
@@ -125,10 +161,27 @@ fun InlineProfileList(
     stroke: Dp,
     onSelect: (VaultProfileUi?) -> Unit
 ) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val animate = remember(context) { isAnimatorEnabled(context) }
+    val progress = remember { Animatable(if (animate) 0f else 1f) }
+    val offsetPx = with(density) { (-6).dp.toPx() }
+    LaunchedEffect(Unit) {
+        if (animate) {
+            progress.animateTo(1f, tween(durationMillis = 160, easing = AppleEaseOut))
+        } else {
+            progress.snapTo(1f)
+        }
+    }
+
     val shape = RoundedCornerShape(Tokens.radiusChip)
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                alpha = progress.value
+                translationY = (1f - progress.value) * offsetPx
+            }
             .clip(shape)
             .background(Tokens.elevated)
             .border(width = stroke, color = Tokens.hairline, shape = shape)

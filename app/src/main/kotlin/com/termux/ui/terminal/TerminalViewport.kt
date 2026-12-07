@@ -87,12 +87,6 @@ fun TerminalViewport(
                 applyDefaultTerminalPalette()
                 TerminalView(ctx, null).apply {
                     setBackgroundColor(Tokens.canvas.toArgb())
-                    setTypeface(monoTypeface)
-                    setTextSize(fontSizePx)
-                    isFocusable = true
-                    isFocusableInTouchMode = true
-                    isVerticalScrollBarEnabled = true
-                    scrollBarSize = with(density) { 2.dp.roundToPx() }.coerceAtLeast(2)
                     setTerminalViewClient(
                         AgentTerminalViewClient(
                             context = ctx,
@@ -101,6 +95,12 @@ fun TerminalViewport(
                             onTap = onTerminalTapped
                         )
                     )
+                    setTextSize(fontSizePx)
+                    setTypeface(monoTypeface)
+                    isFocusable = true
+                    isFocusableInTouchMode = true
+                    isVerticalScrollBarEnabled = true
+                    scrollBarSize = with(density) { 2.dp.roundToPx() }.coerceAtLeast(2)
                     addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
                         if ((bottom - top) != (oldBottom - oldTop)) {
                             post {

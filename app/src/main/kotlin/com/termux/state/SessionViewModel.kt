@@ -12,6 +12,7 @@ import com.termux.shared.termux.terminal.TermuxTerminalSessionClientBase
 import com.termux.terminal.TerminalSession
 import com.termux.ui.attach.AttachInsertFormat
 import com.termux.view.TerminalView
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -109,6 +110,9 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
 
     fun onBootstrapReady() {
         bootstrapReady = true
+        viewModelScope.launch(Dispatchers.IO) {
+            PrefixRelocator.ensureInstalled()
+        }
         if (termuxService != null && _uiState.value.sessions.isEmpty()) openLauncher()
     }
 

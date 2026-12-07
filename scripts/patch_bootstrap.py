@@ -10,6 +10,10 @@ import zipfile
 OLD_PKG = b"com.termux"
 NEW_PKG = b"com.aiterm"
 STRIP_PREFIXES = ("share/man/", "share/doc/", "share/info/")
+APT_HOOK = (
+    "// Managed by AgentTerm.\n"
+    "DPkg::Pre-Install-Pkgs { \"/data/data/com.aiterm/files/usr/libexec/agentterm/relocate-debs --apt\"; };\n"
+)
 
 
 def patch_bootstrap(src_zip: str, dst_zip: str) -> None:
@@ -54,6 +58,12 @@ def patch_bootstrap(src_zip: str, dst_zip: str) -> None:
             new_info.external_attr = info.external_attr
             zout.writestr(new_info, data)
             kept_files += 1
+
+        hook_info = zipfile.ZipInfo("etc/apt/apt.conf.d/99agentterm-relocate")
+        hook_info.compress_type = zipfile.ZIP_DEFLATED
+        hook_info.external_attr = 0o100644 << 16
+        zout.writestr(hook_info, APT_HOOK.encode("utf-8"))
+        kept_files += 1
 
     os.replace(tmp_zip, dst_zip)
     print(

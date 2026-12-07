@@ -2,6 +2,9 @@ package com.termux.ui.attach
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,14 +29,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -45,9 +55,11 @@ import com.termux.R
 import com.termux.state.AttachKind
 import com.termux.state.AttachmentUi
 import com.termux.ui.icons.Lucide
+import com.termux.ui.sheets.isAnimatorEnabled
 import com.termux.ui.theme.AgentTypography
 import com.termux.ui.theme.Tokens
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -85,8 +97,21 @@ private fun AttachmentChip(
     onClick: () -> Unit,
     onRemove: () -> Unit
 ) {
-    val density = LocalDensity.current
-    val stroke = Tokens.hairlineWidth(density)
+    val context = LocalContext.current
+    val stroke = Tokens.hairlineWidth(LocalDensity.current)
+    val animate = remember(context) { isAnimatorEnabled(context) }
+    val scope = rememberCoroutineScope()
+    val progress = remember { Animatable(if (animate) 0f else 1f) }
+    var removing by remember { mutableStateOf(false) }
+
+    LaunchedEffect(item.id) {
+        if (animate) {
+            progress.animateTo(1f, tween(durationMillis = 160, easing = FastOutSlowInEasing))
+        } else {
+            progress.snapTo(1f)
+        }
+    }
+
     val shape = RoundedCornerShape(Tokens.radiusChip)
     val borderColor = if (item is AttachmentUi.Failed) Tokens.statusDeadBorder else Tokens.hairline
     val removeDesc = stringResource(R.string.cd_remove_attachment)
@@ -94,6 +119,12 @@ private fun AttachmentChip(
     Column(
         modifier = Modifier
             .height(Tokens.chipHeight)
+            .graphicsLayer {
+                alpha = progress.value
+                val scale = 0.96f + 0.04f * progress.value
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(shape)
             .background(Tokens.elevated)
             .border(width = stroke, color = borderColor, shape = shape)
@@ -127,10 +158,24 @@ private fun AttachmentChip(
                     .defaultMinSize(minWidth = Tokens.actionKeyMin, minHeight = Tokens.chipHeight)
                     .semantics { contentDescription = removeDesc }
                     .clickable(
+                        enabled = !removing,
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         role = Role.Button,
-                        onClick = onRemove
+                        onClick = {
+                            removing = true
+                            if (!animate) {
+                                onRemove()
+                            } else {
+                                scope.launch {
+                                    progress.animateTo(
+                                        0f,
+                                        tween(durationMillis = 120, easing = FastOutSlowInEasing)
+                                    )
+                                    onRemove()
+                                }
+                            }
+                        }
                     ),
                 contentAlignment = Alignment.Center
             ) {

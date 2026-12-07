@@ -290,5 +290,10 @@
     <string name="preview_copy_path">Copy path</string>
     <string name="preview_empty_text">Empty file</string>
     <string name="preview_binary_hint">Binary or document preview unavailable</string>
+    <string name="banner_storage_needed">Storage access needed</string>
+    <string name="action_grant">Grant</string>
+    <string name="banner_agent_missing">%1$s not installed</string>
+    <string name="action_copy_install">Copy install command</string>
+    <string name="action_copied">Copied</string>
 
 </resources>

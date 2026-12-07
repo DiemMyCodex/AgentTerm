@@ -1,5 +1,8 @@
 package com.termux.app
 
+import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -9,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.provider.DocumentsContract
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -16,6 +20,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
+import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.termux.state.AttachKind
 import com.termux.state.SessionViewModel
@@ -39,23 +44,32 @@ class TermuxActivity : ComponentActivity() {
         }
     }
 
+    private val storagePermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        val granted = result[Manifest.permission.WRITE_EXTERNAL_STORAGE] == true &&
+            result[Manifest.permission.READ_EXTERNAL_STORAGE] == true
+        viewModel.onStoragePermissionUpdated()
+        if (!granted && !ActivityCompat.shouldShowRequestPermissionRationale(
+                this,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            )
+        ) {
+            openAppSettings()
+        }
+    }
+
     private val photoPickerLauncher = registerForActivityResult(
         ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) viewModel.attachUri(uri, AttachKind.Image)
-    }
+    ) { uri -> if (uri != null) viewModel.attachUri(uri, AttachKind.Image) }
 
     private val imageFallbackLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) viewModel.attachUri(uri, AttachKind.Image)
-    }
+    ) { uri -> if (uri != null) viewModel.attachUri(uri, AttachKind.Image) }
 
     private val filePickerLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) viewModel.attachUri(uri, AttachKind.File)
-    }
+    ) { uri -> if (uri != null) viewModel.attachUri(uri, AttachKind.File) }
 
     private val folderPickerLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
@@ -76,6 +90,8 @@ class TermuxActivity : ComponentActivity() {
                     state = state,
                     terminalSession = viewModel.terminalSessionFor(state.activeId),
                     fontSizeSp = 13,
+                    onBindView = viewModel::bindTerminalView,
+                    onUnbindView = viewModel::unbindTerminalView,
                     onSelectSession = viewModel::selectSession,
                     onCloseSession = viewModel::closeSession,
                     onOpenLauncher = viewModel::openLauncher,
@@ -85,6 +101,9 @@ class TermuxActivity : ComponentActivity() {
                     onPickProjectFolder = { folderPickerLauncher.launch(null) },
                     onLaunchAgent = viewModel::launchAgent,
                     onRestartSession = viewModel::restartActiveSession,
+                    onGrantStorage = ::requestStorageAccess,
+                    onCopyInstallCommand = ::copyInstallCommand,
+                    onDismissBanner = viewModel::dismissBanner,
                     onAttachClick = { launchAttachmentPicker(state.attachMode) },
                     onAttachToggleMode = viewModel::toggleAttachMode,
                     onRetryAttachment = viewModel::retryAttachment,
@@ -112,6 +131,11 @@ class TermuxActivity : ComponentActivity() {
         serviceBound = bindService(serviceIntent, serviceConnection, Context.BIND_AUTO_CREATE)
     }
 
+    override fun onResume() {
+        super.onResume()
+        viewModel.onStoragePermissionUpdated()
+    }
+
     override fun onDestroy() {
         if (serviceBound) {
             unbindService(serviceConnection)
@@ -119,6 +143,28 @@ class TermuxActivity : ComponentActivity() {
         }
         viewModel.onServiceUnbound()
         super.onDestroy()
+    }
+
+    private fun requestStorageAccess() {
+        storagePermissionLauncher.launch(
+            arrayOf(
+                Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            )
+        )
+    }
+
+    private fun openAppSettings() {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", packageName, null)
+        )
+        startActivity(intent)
+    }
+
+    private fun copyInstallCommand(command: String) {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        cm.setPrimaryClip(ClipData.newPlainText("install_command", command))
     }
 
     private fun launchAttachmentPicker(mode: AttachKind) {

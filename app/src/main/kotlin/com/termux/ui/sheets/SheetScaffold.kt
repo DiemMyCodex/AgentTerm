@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.provider.Settings
 import android.view.WindowManager
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -190,6 +191,8 @@ fun SheetScaffold(
 fun SheetPrimaryButton(
     text: String,
     enabled: Boolean = true,
+    loadingText: String? = null,
+    isLoading: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -198,10 +201,11 @@ fun SheetPrimaryButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) Tokens.PRESS_SCALE else 1f,
+        targetValue = if (isPressed && enabled && !isLoading) Tokens.PRESS_SCALE else 1f,
         animationSpec = if (animate) tween(90, easing = FastOutSlowInEasing) else snap(),
         label = "sheetButtonScale"
     )
+    val labelSpec = if (animate) tween<Float>(120, easing = FastOutSlowInEasing) else snap()
 
     Box(
         modifier = modifier
@@ -214,7 +218,7 @@ fun SheetPrimaryButton(
             .clip(RoundedCornerShape(Tokens.radiusButton))
             .background(if (enabled) Tokens.accent else Tokens.elevated)
             .clickable(
-                enabled = enabled,
+                enabled = enabled && !isLoading,
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
@@ -222,10 +226,16 @@ fun SheetPrimaryButton(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = text,
-            style = AgentTypography.label,
-            color = if (enabled) Tokens.onAccent else Tokens.textTertiary
-        )
+        Crossfade(
+            targetState = if (isLoading && loadingText != null) loadingText else text,
+            animationSpec = labelSpec,
+            label = "sheetButtonLabel"
+        ) { currentLabel ->
+            Text(
+                text = currentLabel,
+                style = AgentTypography.label,
+                color = if (enabled) Tokens.onAccent else Tokens.textTertiary
+            )
+        }
     }
 }

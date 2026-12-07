@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -24,6 +27,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.res.ResourcesCompat
 import com.termux.R
 import com.termux.state.Agent
+import com.termux.state.BannerState
 import com.termux.state.PtyState
 import com.termux.state.SessionUi
 import com.termux.terminal.TerminalColors
@@ -46,14 +50,21 @@ fun TerminalViewport(
     terminalSession: TerminalSession?,
     fontSizeSp: Int,
     isSheetOpen: Boolean,
+    banner: BannerState?,
     holder: TerminalViewportHolder,
+    onBindView: (TerminalView) -> Unit,
+    onUnbindView: (TerminalView) -> Unit,
     onLaunchAgent: () -> Unit,
     onRestartSession: () -> Unit,
+    onGrantStorage: () -> Unit,
+    onCopyInstallCommand: (String) -> Unit,
+    onDismissBanner: () -> Unit,
     onTerminalTapped: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
+    val sheetOpenState by rememberUpdatedState(isSheetOpen)
     val fontSizePx = remember(fontSizeSp, density) {
         TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_SP,
@@ -66,6 +77,12 @@ fun TerminalViewport(
         ResourcesCompat.getFont(context, R.font.jetbrains_mono_regular) ?: Typeface.MONOSPACE
     }
 
+    DisposableEffect(Unit) {
+        onDispose {
+            holder.view?.let(onUnbindView)
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -73,80 +90,92 @@ fun TerminalViewport(
     ) {
         if (activeSession == null || terminalSession == null) {
             EmptyState(onLaunchAgent = onLaunchAgent)
-            return@Box
-        }
+        } else {
+            val activeId = activeSession.id
+            val showStartingOverlay = activeSession.pty is PtyState.Starting
 
-        val activeId = activeSession.id
-        val showStartingOverlay = activeSession.pty is PtyState.Starting
-
-        AndroidView(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = Tokens.space8),
-            factory = { ctx ->
-                applyDefaultTerminalPalette()
-                TerminalView(ctx, null).apply {
-                    setBackgroundColor(Tokens.canvas.toArgb())
-                    setTerminalViewClient(
-                        AgentTerminalViewClient(
-                            context = ctx,
-                            terminalViewProvider = { this },
-                            isSelectedProvider = { !isSheetOpen },
-                            onTap = onTerminalTapped
+            AndroidView(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = Tokens.space8),
+                factory = { ctx ->
+                    applyDefaultTerminalPalette()
+                    TerminalView(ctx, null).apply {
+                        setBackgroundColor(Tokens.canvas.toArgb())
+                        setTerminalViewClient(
+                            AgentTerminalViewClient(
+                                context = ctx,
+                                terminalViewProvider = { this },
+                                isSelectedProvider = { !sheetOpenState },
+                                onTap = onTerminalTapped
+                            )
                         )
-                    )
-                    setTextSize(fontSizePx)
-                    setTypeface(monoTypeface)
-                    isFocusable = true
-                    isFocusableInTouchMode = true
-                    isVerticalScrollBarEnabled = true
-                    scrollBarSize = with(density) { 2.dp.roundToPx() }.coerceAtLeast(2)
-                    addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-                        if ((bottom - top) != (oldBottom - oldTop)) {
-                            post {
-                                updateSize()
-                                setTopRow(0)
-                                invalidate()
+                        setTextSize(fontSizePx)
+                        setTypeface(monoTypeface)
+                        isFocusable = true
+                        isFocusableInTouchMode = true
+                        isVerticalScrollBarEnabled = true
+                        scrollBarSize = with(density) { 2.dp.roundToPx() }.coerceAtLeast(2)
+                        addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+                            if ((right - left) != (oldRight - oldLeft) || (bottom - top) != (oldBottom - oldTop)) {
+                                post {
+                                    updateSize()
+                                    setTopRow(0)
+                                    invalidate()
+                                }
                             }
                         }
+                        holder.view = this
+                        holder.appliedFontPx = fontSizePx
+                        onBindView(this)
                     }
-                    holder.view = this
-                    holder.appliedFontPx = fontSizePx
-                }
-            },
-            update = { view ->
-                holder.view = view
-                if (holder.appliedFontPx != fontSizePx) {
-                    view.setTextSize(fontSizePx)
-                    holder.appliedFontPx = fontSizePx
-                }
-                if (holder.attachedSessionId != activeId) {
-                    holder.attachedSessionId = activeId
-                    view.attachSession(terminalSession)
-                    terminalSession.emulator?.mColors?.let { colors ->
-                        colors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND] = Tokens.canvas.toArgb()
-                        colors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND] = Tokens.textPrimary.toArgb()
-                        colors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR] = Tokens.accent.toArgb()
+                },
+                update = { view ->
+                    holder.view = view
+                    onBindView(view)
+                    if (holder.appliedFontPx != fontSizePx) {
+                        view.setTextSize(fontSizePx)
+                        holder.appliedFontPx = fontSizePx
                     }
-                    view.post {
-                        view.setTopRow(0)
-                        view.invalidate()
+                    if (holder.attachedSessionId != activeId || view.currentSession !== terminalSession) {
+                        holder.attachedSessionId = activeId
+                        view.attachSession(terminalSession)
+                        terminalSession.emulator?.mColors?.let { colors ->
+                            colors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND] = Tokens.canvas.toArgb()
+                            colors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND] = Tokens.textPrimary.toArgb()
+                            colors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR] = Tokens.accent.toArgb()
+                        }
+                        view.post {
+                            view.updateSize()
+                            view.onScreenUpdated()
+                        }
                     }
                 }
-            }
-        )
+            )
 
-        if (showStartingOverlay) {
-            StartingOverlay(agent = activeSession.agent)
+            if (showStartingOverlay) {
+                StartingOverlay(agent = activeSession.agent)
+            }
         }
 
-        val ptyState = activeSession.pty
-        if (ptyState is PtyState.Exited || ptyState is PtyState.SpawnFailed) {
-            ErrorBanner(
-                ptyState = ptyState,
-                onRestart = onRestartSession,
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
+        val ptyState = activeSession?.pty
+        when {
+            banner != null -> {
+                ActionStatusBanner(
+                    banner = banner,
+                    onGrantStorage = onGrantStorage,
+                    onCopyInstallCommand = onCopyInstallCommand,
+                    onDismiss = onDismissBanner,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
+            }
+            ptyState is PtyState.Exited || ptyState is PtyState.SpawnFailed -> {
+                ErrorBanner(
+                    ptyState = ptyState,
+                    onRestart = onRestartSession,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
+            }
         }
     }
 }

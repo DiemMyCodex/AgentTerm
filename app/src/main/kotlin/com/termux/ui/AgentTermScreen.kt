@@ -6,11 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import com.termux.state.Agent
 import com.termux.state.AppUiState
-import com.termux.state.AttachKind
 import com.termux.state.AttachmentUi
 import com.termux.state.SheetState
 import com.termux.state.VaultProfileUi
@@ -23,14 +24,18 @@ import com.termux.ui.sheets.VaultSheet
 import com.termux.ui.terminal.TerminalViewport
 import com.termux.ui.terminal.TerminalViewportHolder
 import com.termux.ui.terminal.agentBottomInsets
+import com.termux.ui.theme.HapticCompat
 import com.termux.ui.theme.Tokens
 import com.termux.ui.topbar.TopBar
+import com.termux.view.TerminalView
 
 @Composable
 fun AgentTermScreen(
     state: AppUiState,
     terminalSession: TerminalSession?,
     fontSizeSp: Int,
+    onBindView: (TerminalView) -> Unit,
+    onUnbindView: (TerminalView) -> Unit,
     onSelectSession: (String) -> Unit,
     onCloseSession: (String) -> Unit,
     onOpenLauncher: () -> Unit,
@@ -40,6 +45,9 @@ fun AgentTermScreen(
     onPickProjectFolder: () -> Unit,
     onLaunchAgent: (Agent, String, VaultProfileUi?) -> Unit,
     onRestartSession: () -> Unit,
+    onGrantStorage: () -> Unit,
+    onCopyInstallCommand: (String) -> Unit,
+    onDismissBanner: () -> Unit,
     onAttachClick: () -> Unit,
     onAttachToggleMode: () -> Unit,
     onRetryAttachment: (AttachmentUi.Failed) -> Unit,
@@ -58,6 +66,12 @@ fun AgentTermScreen(
 ) {
     val activeSession = state.activeSession
     val viewportHolder = remember { TerminalViewportHolder() }
+    val rootView = LocalView.current
+
+    LaunchedEffect(state.hapticEvent) {
+        val event = state.hapticEvent ?: return@LaunchedEffect
+        if (event.isError) HapticCompat.reject(rootView) else HapticCompat.confirm(rootView)
+    }
 
     Box(
         modifier = Modifier
@@ -80,9 +94,15 @@ fun AgentTermScreen(
                 terminalSession = terminalSession,
                 fontSizeSp = fontSizeSp,
                 isSheetOpen = state.sheet != null,
+                banner = state.banner,
                 holder = viewportHolder,
+                onBindView = onBindView,
+                onUnbindView = onUnbindView,
                 onLaunchAgent = onOpenLauncher,
                 onRestartSession = onRestartSession,
+                onGrantStorage = onGrantStorage,
+                onCopyInstallCommand = onCopyInstallCommand,
+                onDismissBanner = onDismissBanner,
                 onTerminalTapped = {},
                 modifier = Modifier
                     .weight(1f)

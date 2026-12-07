@@ -5,13 +5,18 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.os.PersistableBundle
-import android.view.HapticFeedbackConstants
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -46,6 +52,7 @@ import com.termux.state.VaultProfileUi
 import com.termux.state.VaultTestStatus
 import com.termux.ui.icons.Lucide
 import com.termux.ui.theme.AgentTypography
+import com.termux.ui.theme.HapticCompat
 import com.termux.ui.theme.Tokens
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -59,14 +66,22 @@ fun VaultProfileCard(
     onEdit: () -> Unit
 ) {
     val context = LocalContext.current
-    val density = LocalDensity.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
-    val stroke = Tokens.hairlineWidth(density)
+    val stroke = Tokens.hairlineWidth(LocalDensity.current)
+    val animate = remember(context) { isAnimatorEnabled(context) }
     val shape = RoundedCornerShape(Tokens.radiusChip)
 
     var revealed by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
+    val testInteraction = remember { MutableInteractionSource() }
+    val testPressed by testInteraction.collectIsPressedAsState()
+    val testScale by animateFloatAsState(
+        targetValue = if (testPressed && testStatus !is VaultTestStatus.Testing) Tokens.PRESS_SCALE else 1f,
+        animationSpec = if (animate) tween(90, easing = FastOutSlowInEasing) else snap(),
+        label = "testScale"
+    )
+    val labelSpec = if (animate) tween<Float>(120, easing = FastOutSlowInEasing) else snap()
 
     LaunchedEffect(revealed) {
         if (revealed) {
@@ -124,7 +139,7 @@ fun VaultProfileCard(
                         indication = null,
                         onClick = {},
                         onLongClick = {
-                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            HapticCompat.longPress(view)
                             revealed = true
                         }
                     )
@@ -153,10 +168,14 @@ fun VaultProfileCard(
             Box(
                 modifier = Modifier
                     .defaultMinSize(minWidth = Tokens.actionKeyMin, minHeight = Tokens.actionKeyMin)
+                    .graphicsLayer {
+                        scaleX = testScale
+                        scaleY = testScale
+                    }
                     .clip(shape)
                     .clickable(
                         enabled = testStatus !is VaultTestStatus.Testing,
-                        interactionSource = remember { MutableInteractionSource() },
+                        interactionSource = testInteraction,
                         indication = null,
                         role = Role.Button,
                         onClick = onTest
@@ -164,22 +183,24 @@ fun VaultProfileCard(
                     .padding(horizontal = Tokens.space8),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = when (testStatus) {
-                        VaultTestStatus.Idle -> stringResource(R.string.vault_test)
-                        VaultTestStatus.Testing -> stringResource(R.string.vault_testing)
-                        is VaultTestStatus.Ok -> stringResource(R.string.vault_test_ok, testStatus.latencyMs)
-                        is VaultTestStatus.HttpError -> stringResource(R.string.vault_test_http_err, testStatus.code)
-                        is VaultTestStatus.Error -> stringResource(R.string.vault_test_err)
-                    },
-                    style = AgentTypography.caption,
-                    color = when (testStatus) {
-                        is VaultTestStatus.Ok -> Tokens.statusAlive
-                        is VaultTestStatus.HttpError, is VaultTestStatus.Error -> Tokens.statusDead
-                        VaultTestStatus.Testing -> Tokens.textTertiary
-                        VaultTestStatus.Idle -> Tokens.accent
-                    }
-                )
+                Crossfade(targetState = testStatus, animationSpec = labelSpec, label = "testLabel") { status ->
+                    Text(
+                        text = when (status) {
+                            VaultTestStatus.Idle -> stringResource(R.string.vault_test)
+                            VaultTestStatus.Testing -> stringResource(R.string.vault_testing)
+                            is VaultTestStatus.Ok -> stringResource(R.string.vault_test_ok, status.latencyMs)
+                            is VaultTestStatus.HttpError -> stringResource(R.string.vault_test_http_err, status.code)
+                            is VaultTestStatus.Error -> stringResource(R.string.vault_test_err)
+                        },
+                        style = AgentTypography.caption,
+                        color = when (status) {
+                            is VaultTestStatus.Ok -> Tokens.statusAlive
+                            is VaultTestStatus.HttpError, is VaultTestStatus.Error -> Tokens.statusDead
+                            VaultTestStatus.Testing -> Tokens.textTertiary
+                            VaultTestStatus.Idle -> Tokens.accent
+                        }
+                    )
+                }
             }
         }
     }

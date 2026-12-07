@@ -3,8 +3,11 @@ package com.termux
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import com.termux.state.AttachKind
 import com.termux.ui.actionbar.AgentActionBar
@@ -17,14 +20,34 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], qualifiers = "w412dp-h915dp-xxhdpi")
 class TouchTargetTest {
 
     @get:Rule
     val composeRule = createComposeRule()
 
     @Test
-    fun actionBarAndTopBarMeetMinimumTouchTargets() {
+    @Config(sdk = [28], qualifiers = "w412dp-h915dp-xxhdpi")
+    fun phone412dpFixedActionBarMeetsMinimumTouchTargets() {
+        renderChrome()
+        assertTopBarAndLeadingKeys()
+        composeRule.onNodeWithContentDescription("Paste from clipboard")
+            .assertWidthIsAtLeast(44.dp)
+            .assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    @Config(sdk = [28], qualifiers = "w360dp-h800dp-xxhdpi")
+    fun compact360dpScrollableActionBarMeetsMinimumTouchTargets() {
+        renderChrome()
+        assertTopBarAndLeadingKeys()
+        composeRule.onNode(hasScrollAction())
+            .performScrollToNode(hasContentDescription("Paste from clipboard"))
+        composeRule.onNodeWithContentDescription("Paste from clipboard")
+            .assertWidthIsAtLeast(44.dp)
+            .assertHeightIsAtLeast(48.dp)
+    }
+
+    private fun renderChrome() {
         composeRule.setContent {
             AgentTermTheme {
                 Column {
@@ -53,7 +76,9 @@ class TouchTargetTest {
                 }
             }
         }
+    }
 
+    private fun assertTopBarAndLeadingKeys() {
         composeRule.onNodeWithContentDescription("Launch new agent session")
             .assertWidthIsAtLeast(48.dp)
             .assertHeightIsAtLeast(48.dp)
@@ -62,12 +87,9 @@ class TouchTargetTest {
             .assertHeightIsAtLeast(48.dp)
         composeRule.onNodeWithContentDescription("Attach image (long-press for file)")
             .assertWidthIsAtLeast(44.dp)
-            .assertHeightIsAtLeast(44.dp)
+            .assertHeightIsAtLeast(48.dp)
         composeRule.onNodeWithContentDescription("ESC")
             .assertWidthIsAtLeast(44.dp)
-            .assertHeightIsAtLeast(44.dp)
-        composeRule.onNodeWithContentDescription("Paste from clipboard")
-            .assertWidthIsAtLeast(44.dp)
-            .assertHeightIsAtLeast(44.dp)
+            .assertHeightIsAtLeast(48.dp)
     }
 }

@@ -1,12 +1,13 @@
 package com.termux.ui.actionbar
 
-import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -30,7 +31,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.termux.ui.theme.AgentTypography
+import com.termux.ui.theme.HapticCompat
 import com.termux.ui.theme.Tokens
 
 @Composable
@@ -54,7 +57,7 @@ fun ExtraKey(
 
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = Tokens.actionKeyMin, minHeight = Tokens.actionKeyMin)
+            .defaultMinSize(minWidth = Tokens.actionKeyMin, minHeight = Tokens.touchTargetMin)
             .semantics {
                 role = Role.Button
                 contentDescription = description
@@ -65,7 +68,7 @@ fun ExtraKey(
                 detectTapGestures(
                     onPress = {
                         isPressed = true
-                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        HapticCompat.tap(view)
                         if (repeatable) {
                             repeater.start(onAction)
                         }
@@ -85,7 +88,8 @@ fun ExtraKey(
     ) {
         Box(
             modifier = Modifier
-                .defaultMinSize(minWidth = Tokens.actionKeyMin)
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp)
                 .height(Tokens.actionKeyHeight)
                 .graphicsLayer {
                     val scale = if (isPressed) Tokens.PRESS_SCALE else 1f
@@ -108,7 +112,8 @@ fun ExtraKey(
                 Text(
                     text = label,
                     style = AgentTypography.label,
-                    color = if (isPressed) Tokens.textPrimary else Tokens.textSecondary
+                    color = if (isPressed) Tokens.textPrimary else Tokens.textSecondary,
+                    maxLines = 1
                 )
             }
         }

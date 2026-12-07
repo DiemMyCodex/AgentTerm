@@ -15,6 +15,14 @@ sealed interface PtyState {
     data class SpawnFailed(val reason: String) : PtyState
 }
 
+sealed interface BannerState {
+    @Immutable
+    data class StorageNeeded(val targetDir: String) : BannerState
+
+    @Immutable
+    data class AgentMissing(val agent: Agent, val installCommand: String) : BannerState
+}
+
 enum class AttachKind { Image, File }
 
 sealed interface AttachmentUi {
@@ -61,7 +69,8 @@ data class SessionUi(
     val projectName: String,
     val workingDir: String,
     val pty: PtyState,
-    val attachments: List<AttachmentUi> = emptyList()
+    val attachments: List<AttachmentUi> = emptyList(),
+    val missingAgentCommand: String? = null
 )
 
 @Immutable
@@ -94,11 +103,16 @@ data class AppUiState(
     val sessions: List<SessionUi> = emptyList(),
     val activeId: String? = null,
     val sheet: SheetState? = null,
+    val banner: BannerState? = null,
     val attachMode: AttachKind = AttachKind.Image,
     val recentProjects: List<String> = emptyList(),
     val metricsText: String? = null,
-    val vault: VaultScreenState = VaultScreenState()
+    val vault: VaultScreenState = VaultScreenState(),
+    val hapticEvent: HapticEvent? = null
 ) {
     val activeSession: SessionUi?
         get() = sessions.firstOrNull { it.id == activeId }
 }
+
+@Immutable
+data class HapticEvent(val id: Long, val isError: Boolean)

@@ -1,6 +1,5 @@
 package com.termux.ui.attach
 
-import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,7 +8,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -27,9 +28,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.state.AttachKind
 import com.termux.ui.icons.Lucide
+import com.termux.ui.theme.HapticCompat
 import com.termux.ui.theme.Tokens
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -55,7 +58,7 @@ fun AttachButton(
 
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = Tokens.actionKeyMin, minHeight = Tokens.actionKeyMin)
+            .defaultMinSize(minWidth = Tokens.actionKeyMin, minHeight = Tokens.touchTargetMin)
             .alpha(if (enabled) 1f else Tokens.DISABLED_ALPHA)
             .semantics {
                 contentDescription = description
@@ -66,11 +69,11 @@ fun AttachButton(
                 indication = null,
                 role = Role.Button,
                 onClick = {
-                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    HapticCompat.tap(view)
                     onClick()
                 },
                 onLongClick = {
-                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    HapticCompat.longPress(view)
                     onLongPress()
                 }
             ),
@@ -78,7 +81,8 @@ fun AttachButton(
     ) {
         Box(
             modifier = Modifier
-                .defaultMinSize(minWidth = Tokens.actionKeyMin)
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp)
                 .height(Tokens.actionKeyHeight)
                 .graphicsLayer {
                     val scale = if (isPressed && enabled) Tokens.PRESS_SCALE else 1f

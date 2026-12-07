@@ -1,6 +1,9 @@
 package com.termux.ui.topbar
 
-import android.view.HapticFeedbackConstants
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -38,7 +42,9 @@ import com.termux.R
 import com.termux.state.Agent
 import com.termux.state.PtyState
 import com.termux.state.SessionUi
+import com.termux.ui.sheets.isAnimatorEnabled
 import com.termux.ui.theme.AgentTypography
+import com.termux.ui.theme.HapticCompat
 import com.termux.ui.theme.Tokens
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -50,9 +56,10 @@ fun SessionPill(
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val density = LocalDensity.current
-    val stroke = Tokens.hairlineWidth(density)
+    val context = LocalContext.current
+    val stroke = Tokens.hairlineWidth(LocalDensity.current)
     val view = LocalView.current
+    val animate = remember(context) { isAnimatorEnabled(context) }
     var showMenu by remember { mutableStateOf(false) }
 
     val agentLabel = when (session.agent) {
@@ -67,9 +74,24 @@ fun SessionPill(
         PtyState.Starting -> Tokens.textTertiary
     }
 
+    val colorSpec = if (animate) {
+        tween<androidx.compose.ui.graphics.Color>(durationMillis = 120, easing = FastOutSlowInEasing)
+    } else {
+        snap()
+    }
+    val borderColor by animateColorAsState(
+        targetValue = if (active) Tokens.accentBorder else Tokens.hairline,
+        animationSpec = colorSpec,
+        label = "pillBorder"
+    )
+    val bgColor by animateColorAsState(
+        targetValue = if (active) Tokens.elevated else Tokens.surface,
+        animationSpec = colorSpec,
+        label = "pillBg"
+    )
+
     val shape = RoundedCornerShape(Tokens.radiusPill)
     val borderWidth = if (active) 1.dp else stroke
-    val borderColor = if (active) Tokens.accentBorder else Tokens.hairline
 
     Box(modifier = modifier) {
         Box(
@@ -81,7 +103,7 @@ fun SessionPill(
                     role = Role.Tab,
                     onClick = onSelect,
                     onLongClick = {
-                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                        HapticCompat.longPress(view)
                         showMenu = true
                     }
                 ),
@@ -92,7 +114,7 @@ fun SessionPill(
                     .height(Tokens.pillHeight)
                     .widthIn(max = if (active) 184.dp else 140.dp)
                     .clip(shape)
-                    .background(Tokens.elevated)
+                    .background(bgColor)
                     .border(width = borderWidth, color = borderColor, shape = shape)
                     .padding(horizontal = Tokens.space12),
                 verticalAlignment = Alignment.CenterVertically

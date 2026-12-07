@@ -10,10 +10,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -22,6 +32,15 @@ import com.termux.state.AttachKind
 import com.termux.ui.attach.AttachButton
 import com.termux.ui.icons.Lucide
 import com.termux.ui.theme.Tokens
+
+private data class KeySpec(
+    val id: String,
+    val label: String? = null,
+    val icon: ImageVector? = null,
+    val description: String,
+    val repeatable: Boolean = false,
+    val onAction: () -> Unit
+)
 
 @Composable
 fun AgentActionBar(
@@ -40,6 +59,27 @@ fun AgentActionBar(
 ) {
     val density = LocalDensity.current
     val stroke = Tokens.hairlineWidth(density)
+    val fontScale = density.fontScale
+
+    val escLabel = stringResource(R.string.action_esc)
+    val tabLabel = stringResource(R.string.action_tab)
+    val ctrlCLabel = stringResource(R.string.action_ctrl_c)
+    val slashLabel = stringResource(R.string.action_slash)
+    val keys = listOf(
+        KeySpec("esc", label = escLabel, description = escLabel, onAction = onSendEscape),
+        KeySpec("tab", label = tabLabel, description = tabLabel, onAction = onSendTab),
+        KeySpec("ctrl_c", label = ctrlCLabel, description = ctrlCLabel, onAction = onSendCtrlC),
+        KeySpec("up", icon = Lucide.ArrowUp, description = stringResource(R.string.cd_arrow_up), repeatable = true, onAction = onSendUp),
+        KeySpec(
+            "down",
+            icon = Lucide.ArrowDown,
+            description = stringResource(R.string.cd_arrow_down),
+            repeatable = true,
+            onAction = onSendDown
+        ),
+        KeySpec("slash", label = slashLabel, description = slashLabel, onAction = onSendSlash),
+        KeySpec("paste", icon = Lucide.ClipboardPaste, description = stringResource(R.string.cd_paste), onAction = onPaste)
+    )
 
     Column(
         modifier = modifier
@@ -59,179 +99,85 @@ fun AgentActionBar(
                 .height(Tokens.actionBarHeight),
             contentAlignment = Alignment.Center
         ) {
-            val minWidthNeeded = (8 * 44 + 24 + 7 * 4).dp
-            val useScrollable = maxWidth < minWidthNeeded
-
+            val useScrollable = maxWidth < 368.dp || fontScale > 1.15f
             if (useScrollable) {
-                ScrollableActionRow(
-                    hasActiveSession = hasActiveSession,
-                    attachMode = attachMode,
-                    onAttachClick = onAttachClick,
-                    onAttachToggleMode = onAttachToggleMode,
-                    onSendEscape = onSendEscape,
-                    onSendTab = onSendTab,
-                    onSendCtrlC = onSendCtrlC,
-                    onSendUp = onSendUp,
-                    onSendDown = onSendDown,
-                    onSendSlash = onSendSlash,
-                    onPaste = onPaste
-                )
+                val keyModifier = Modifier.width(Tokens.actionKeyMin)
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .rightEdgeFade(),
+                    contentPadding = PaddingValues(horizontal = Tokens.space8),
+                    horizontalArrangement = Arrangement.spacedBy(0.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    item(key = "attach") {
+                        AttachButton(
+                            mode = attachMode,
+                            enabled = hasActiveSession,
+                            onClick = onAttachClick,
+                            onLongPress = onAttachToggleMode,
+                            modifier = keyModifier
+                        )
+                    }
+                    items(keys, key = { it.id }) { spec ->
+                        ExtraKey(
+                            label = spec.label,
+                            icon = spec.icon,
+                            description = spec.description,
+                            enabled = hasActiveSession,
+                            repeatable = spec.repeatable,
+                            onAction = spec.onAction,
+                            modifier = keyModifier
+                        )
+                    }
+                }
             } else {
-                FixedActionRow(
-                    hasActiveSession = hasActiveSession,
-                    attachMode = attachMode,
-                    onAttachClick = onAttachClick,
-                    onAttachToggleMode = onAttachToggleMode,
-                    onSendEscape = onSendEscape,
-                    onSendTab = onSendTab,
-                    onSendCtrlC = onSendCtrlC,
-                    onSendUp = onSendUp,
-                    onSendDown = onSendDown,
-                    onSendSlash = onSendSlash,
-                    onPaste = onPaste
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Tokens.space8),
+                    horizontalArrangement = Arrangement.spacedBy(0.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AttachButton(
+                        mode = attachMode,
+                        enabled = hasActiveSession,
+                        onClick = onAttachClick,
+                        onLongPress = onAttachToggleMode,
+                        modifier = Modifier.weight(1f)
+                    )
+                    keys.forEach { spec ->
+                        ExtraKey(
+                            label = spec.label,
+                            icon = spec.icon,
+                            description = spec.description,
+                            enabled = hasActiveSession,
+                            repeatable = spec.repeatable,
+                            onAction = spec.onAction,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
         }
     }
 }
 
-@Composable
-private fun FixedActionRow(
-    hasActiveSession: Boolean,
-    attachMode: AttachKind,
-    onAttachClick: () -> Unit,
-    onAttachToggleMode: () -> Unit,
-    onSendEscape: () -> Unit,
-    onSendTab: () -> Unit,
-    onSendCtrlC: () -> Unit,
-    onSendUp: () -> Unit,
-    onSendDown: () -> Unit,
-    onSendSlash: () -> Unit,
-    onPaste: () -> Unit
-) {
-    val escLabel = stringResource(R.string.action_esc)
-    val tabLabel = stringResource(R.string.action_tab)
-    val ctrlCLabel = stringResource(R.string.action_ctrl_c)
-    val slashLabel = stringResource(R.string.action_slash)
-    val upDesc = stringResource(R.string.cd_arrow_up)
-    val downDesc = stringResource(R.string.cd_arrow_down)
-    val pasteDesc = stringResource(R.string.cd_paste)
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Tokens.screenHorizontal),
-        horizontalArrangement = Arrangement.spacedBy(Tokens.space4),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        AttachButton(
-            mode = attachMode,
-            enabled = hasActiveSession,
-            onClick = onAttachClick,
-            onLongPress = onAttachToggleMode,
-            modifier = Modifier.weight(1f)
-        )
-        ExtraKey(
-            label = escLabel,
-            description = escLabel,
-            enabled = hasActiveSession,
-            onAction = onSendEscape,
-            modifier = Modifier.weight(1f)
-        )
-        ExtraKey(
-            label = tabLabel,
-            description = tabLabel,
-            enabled = hasActiveSession,
-            onAction = onSendTab,
-            modifier = Modifier.weight(1f)
-        )
-        ExtraKey(
-            label = ctrlCLabel,
-            description = ctrlCLabel,
-            enabled = hasActiveSession,
-            onAction = onSendCtrlC,
-            modifier = Modifier.weight(1f)
-        )
-        ExtraKey(
-            icon = Lucide.ArrowUp,
-            description = upDesc,
-            enabled = hasActiveSession,
-            repeatable = true,
-            onAction = onSendUp,
-            modifier = Modifier.weight(1f)
-        )
-        ExtraKey(
-            icon = Lucide.ArrowDown,
-            description = downDesc,
-            enabled = hasActiveSession,
-            repeatable = true,
-            onAction = onSendDown,
-            modifier = Modifier.weight(1f)
-        )
-        ExtraKey(
-            label = slashLabel,
-            description = slashLabel,
-            enabled = hasActiveSession,
-            onAction = onSendSlash,
-            modifier = Modifier.weight(1f)
-        )
-        ExtraKey(
-            icon = Lucide.ClipboardPaste,
-            description = pasteDesc,
-            enabled = hasActiveSession,
-            onAction = onPaste,
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-@Composable
-private fun ScrollableActionRow(
-    hasActiveSession: Boolean,
-    attachMode: AttachKind,
-    onAttachClick: () -> Unit,
-    onAttachToggleMode: () -> Unit,
-    onSendEscape: () -> Unit,
-    onSendTab: () -> Unit,
-    onSendCtrlC: () -> Unit,
-    onSendUp: () -> Unit,
-    onSendDown: () -> Unit,
-    onSendSlash: () -> Unit,
-    onPaste: () -> Unit
-) {
-    val escLabel = stringResource(R.string.action_esc)
-    val tabLabel = stringResource(R.string.action_tab)
-    val ctrlCLabel = stringResource(R.string.action_ctrl_c)
-    val slashLabel = stringResource(R.string.action_slash)
-    val upDesc = stringResource(R.string.cd_arrow_up)
-    val downDesc = stringResource(R.string.cd_arrow_down)
-    val pasteDesc = stringResource(R.string.cd_paste)
-
-    LazyRow(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = Tokens.screenHorizontal),
-        horizontalArrangement = Arrangement.spacedBy(Tokens.space4),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        item(key = "attach") {
-            AttachButton(mode = attachMode, enabled = hasActiveSession, onClick = onAttachClick, onLongPress = onAttachToggleMode)
-        }
-        item(key = "esc") { ExtraKey(label = escLabel, description = escLabel, enabled = hasActiveSession, onAction = onSendEscape) }
-        item(key = "tab") { ExtraKey(label = tabLabel, description = tabLabel, enabled = hasActiveSession, onAction = onSendTab) }
-        item(key = "ctrl_c") {
-            ExtraKey(label = ctrlCLabel, description = ctrlCLabel, enabled = hasActiveSession, onAction = onSendCtrlC)
-        }
-        item(key = "up") {
-            ExtraKey(icon = Lucide.ArrowUp, description = upDesc, enabled = hasActiveSession, repeatable = true, onAction = onSendUp)
-        }
-        item(key = "down") {
-            ExtraKey(icon = Lucide.ArrowDown, description = downDesc, enabled = hasActiveSession, repeatable = true, onAction = onSendDown)
-        }
-        item(key = "slash") {
-            ExtraKey(label = slashLabel, description = slashLabel, enabled = hasActiveSession, onAction = onSendSlash)
-        }
-        item(key = "paste") {
-            ExtraKey(icon = Lucide.ClipboardPaste, description = pasteDesc, enabled = hasActiveSession, onAction = onPaste)
+private fun Modifier.rightEdgeFade(): Modifier = this
+    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+    .drawWithContent {
+        drawContent()
+        val fadeWidth = 16.dp.toPx().coerceAtMost(size.width)
+        val steps = 8
+        val stepW = fadeWidth / steps
+        val startX = size.width - fadeWidth
+        for (i in 0 until steps) {
+            val alpha = 1f - ((i + 1f) / steps.toFloat())
+            drawRect(
+                color = Color.Black.copy(alpha = alpha),
+                topLeft = Offset(startX + i * stepW, 0f),
+                size = Size(stepW + 1f, size.height),
+                blendMode = BlendMode.DstIn
+            )
         }
     }
-}

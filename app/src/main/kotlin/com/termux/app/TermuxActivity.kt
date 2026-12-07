@@ -161,6 +161,7 @@ class TermuxActivity : ComponentActivity() {
             context.startActivity(newInstance(context))
         }
 
+        @Suppress("UNUSED_PARAMETER")
         @JvmStatic
         fun updateTermuxActivityStyling(context: Context, recreate: Boolean) {
             // Compose theme is locked to dark Tokens; no dynamic Activity recreation needed.

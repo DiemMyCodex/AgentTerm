@@ -184,8 +184,14 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { it.copy(vault = it.vault.copy(isLoading = true, loadError = null)) }
         viewModelScope.launch {
             vaultRepo.loadProfiles()
-                .onSuccess { list -> _uiState.update { it.copy(vault = it.vault.copy(isLoading = false, profiles = list)) } }
-                .onFailure { err -> _uiState.update { it.copy(vault = it.vault.copy(isLoading = false, loadError = err.message ?: "Load failed")) } }
+                .onSuccess { list ->
+                    _uiState.update { it.copy(vault = it.vault.copy(isLoading = false, profiles = list)) }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(vault = it.vault.copy(isLoading = false, loadError = err.message ?: "Load failed"))
+                    }
+                }
         }
     }
 
@@ -254,7 +260,10 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun setVaultTestStatus(profileId: String, status: VaultTestStatus) {
-        _uiState.update { state -> state.copy(vault = state.vault.copy(testStatusById = state.vault.testStatusById + (profileId to status))) }
+        _uiState.update { state ->
+            val updated = state.vault.testStatusById + (profileId to status)
+            state.copy(vault = state.vault.copy(testStatusById = updated))
+        }
     }
 
     private fun idForSession(session: TerminalSession): String? =

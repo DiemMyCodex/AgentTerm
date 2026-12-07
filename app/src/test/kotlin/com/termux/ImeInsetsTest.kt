@@ -1,5 +1,6 @@
-package com.termux.ui.terminal
+package com.termux
 
+import com.termux.ui.terminal.ImeInsets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

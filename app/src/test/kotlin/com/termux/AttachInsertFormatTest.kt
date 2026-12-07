@@ -1,6 +1,7 @@
-package com.termux.ui.attach
+package com.termux
 
 import com.termux.state.Agent
+import com.termux.ui.attach.AttachInsertFormat
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

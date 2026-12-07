@@ -11,6 +11,10 @@ complexity:
     active: false
   CyclomaticComplexMethod:
     active: false
+  LongParameterList:
+    functionThreshold: 8
+    constructorThreshold: 8
+    ignoreAnnotated: ["Composable"]
 
 style:
   MaxLineLength:
@@ -25,3 +29,5 @@ style:
 naming:
   FunctionNaming:
     ignoreAnnotated: ["Composable"]
+  MatchingDeclarationName:
+    active: false

@@ -131,13 +131,57 @@ private fun FixedActionRow(
             onLongPress = onAttachToggleMode,
             modifier = Modifier.weight(1f)
         )
-        ExtraKey(label = escLabel, description = escLabel, enabled = hasActiveSession, onAction = onSendEscape, modifier = Modifier.weight(1f))
-        ExtraKey(label = tabLabel, description = tabLabel, enabled = hasActiveSession, onAction = onSendTab, modifier = Modifier.weight(1f))
-        ExtraKey(label = ctrlCLabel, description = ctrlCLabel, enabled = hasActiveSession, onAction = onSendCtrlC, modifier = Modifier.weight(1f))
-        ExtraKey(icon = Lucide.ArrowUp, description = upDesc, enabled = hasActiveSession, repeatable = true, onAction = onSendUp, modifier = Modifier.weight(1f))
-        ExtraKey(icon = Lucide.ArrowDown, description = downDesc, enabled = hasActiveSession, repeatable = true, onAction = onSendDown, modifier = Modifier.weight(1f))
-        ExtraKey(label = slashLabel, description = slashLabel, enabled = hasActiveSession, onAction = onSendSlash, modifier = Modifier.weight(1f))
-        ExtraKey(icon = Lucide.ClipboardPaste, description = pasteDesc, enabled = hasActiveSession, onAction = onPaste, modifier = Modifier.weight(1f))
+        ExtraKey(
+            label = escLabel,
+            description = escLabel,
+            enabled = hasActiveSession,
+            onAction = onSendEscape,
+            modifier = Modifier.weight(1f)
+        )
+        ExtraKey(
+            label = tabLabel,
+            description = tabLabel,
+            enabled = hasActiveSession,
+            onAction = onSendTab,
+            modifier = Modifier.weight(1f)
+        )
+        ExtraKey(
+            label = ctrlCLabel,
+            description = ctrlCLabel,
+            enabled = hasActiveSession,
+            onAction = onSendCtrlC,
+            modifier = Modifier.weight(1f)
+        )
+        ExtraKey(
+            icon = Lucide.ArrowUp,
+            description = upDesc,
+            enabled = hasActiveSession,
+            repeatable = true,
+            onAction = onSendUp,
+            modifier = Modifier.weight(1f)
+        )
+        ExtraKey(
+            icon = Lucide.ArrowDown,
+            description = downDesc,
+            enabled = hasActiveSession,
+            repeatable = true,
+            onAction = onSendDown,
+            modifier = Modifier.weight(1f)
+        )
+        ExtraKey(
+            label = slashLabel,
+            description = slashLabel,
+            enabled = hasActiveSession,
+            onAction = onSendSlash,
+            modifier = Modifier.weight(1f)
+        )
+        ExtraKey(
+            icon = Lucide.ClipboardPaste,
+            description = pasteDesc,
+            enabled = hasActiveSession,
+            onAction = onPaste,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
@@ -174,10 +218,20 @@ private fun ScrollableActionRow(
         }
         item(key = "esc") { ExtraKey(label = escLabel, description = escLabel, enabled = hasActiveSession, onAction = onSendEscape) }
         item(key = "tab") { ExtraKey(label = tabLabel, description = tabLabel, enabled = hasActiveSession, onAction = onSendTab) }
-        item(key = "ctrl_c") { ExtraKey(label = ctrlCLabel, description = ctrlCLabel, enabled = hasActiveSession, onAction = onSendCtrlC) }
-        item(key = "up") { ExtraKey(icon = Lucide.ArrowUp, description = upDesc, enabled = hasActiveSession, repeatable = true, onAction = onSendUp) }
-        item(key = "down") { ExtraKey(icon = Lucide.ArrowDown, description = downDesc, enabled = hasActiveSession, repeatable = true, onAction = onSendDown) }
-        item(key = "slash") { ExtraKey(label = slashLabel, description = slashLabel, enabled = hasActiveSession, onAction = onSendSlash) }
-        item(key = "paste") { ExtraKey(icon = Lucide.ClipboardPaste, description = pasteDesc, enabled = hasActiveSession, onAction = onPaste) }
+        item(key = "ctrl_c") {
+            ExtraKey(label = ctrlCLabel, description = ctrlCLabel, enabled = hasActiveSession, onAction = onSendCtrlC)
+        }
+        item(key = "up") {
+            ExtraKey(icon = Lucide.ArrowUp, description = upDesc, enabled = hasActiveSession, repeatable = true, onAction = onSendUp)
+        }
+        item(key = "down") {
+            ExtraKey(icon = Lucide.ArrowDown, description = downDesc, enabled = hasActiveSession, repeatable = true, onAction = onSendDown)
+        }
+        item(key = "slash") {
+            ExtraKey(label = slashLabel, description = slashLabel, enabled = hasActiveSession, onAction = onSendSlash)
+        }
+        item(key = "paste") {
+            ExtraKey(icon = Lucide.ClipboardPaste, description = pasteDesc, enabled = hasActiveSession, onAction = onPaste)
+        }
     }
 }

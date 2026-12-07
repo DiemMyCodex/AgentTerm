@@ -95,14 +95,20 @@ fun VaultProfileCard(
                 Text(text = profile.name, style = AgentTypography.label, color = Tokens.textPrimary)
                 Text(text = profile.baseUrl, style = AgentTypography.monoSmall, color = Tokens.textTertiary)
             }
+            val editSource = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .defaultMinSize(minWidth = Tokens.actionKeyMin, minHeight = Tokens.actionKeyMin)
                     .semantics { contentDescription = context.getString(R.string.cd_edit) }
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onEdit),
+                    .clickable(interactionSource = editSource, indication = null, role = Role.Button, onClick = onEdit),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(imageVector = Lucide.Pencil, contentDescription = null, tint = Tokens.textSecondary, modifier = Modifier.size(16.dp))
+                Icon(
+                    imageVector = Lucide.Pencil,
+                    contentDescription = null,
+                    tint = Tokens.textSecondary,
+                    modifier = Modifier.size(16.dp)
+                )
             }
         }
 

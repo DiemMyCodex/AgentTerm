@@ -1,4 +1,4 @@
-package com.termux.ui
+package com.termux
 
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast

@@ -1,5 +1,6 @@
-package com.termux.ui.attach
+package com.termux
 
+import com.termux.ui.attach.PathEscape
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

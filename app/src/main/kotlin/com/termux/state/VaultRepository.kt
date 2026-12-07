@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
@@ -94,8 +95,10 @@ class VaultRepository(private val context: Context) {
             val code = conn.responseCode
             val elapsedMs = ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(1L)
             if (code in 200..299) VaultTestStatus.Ok(elapsedMs) else VaultTestStatus.HttpError(code)
-        } catch (t: Throwable) {
-            VaultTestStatus.Error(t.message ?: "Network error")
+        } catch (e: IOException) {
+            VaultTestStatus.Error(e.message ?: "Network error")
+        } catch (e: SecurityException) {
+            VaultTestStatus.Error(e.message ?: "Network blocked")
         } finally {
             conn?.disconnect()
         }

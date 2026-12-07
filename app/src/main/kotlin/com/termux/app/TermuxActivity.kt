@@ -1,0 +1,169 @@
+package com.termux.app
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.IBinder
+import android.provider.DocumentsContract
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.termux.state.AttachKind
+import com.termux.state.SessionViewModel
+import com.termux.ui.AgentTermScreen
+import com.termux.ui.terminal.ImeInsets
+import com.termux.ui.theme.AgentTermTheme
+
+class TermuxActivity : ComponentActivity() {
+
+    private val viewModel: SessionViewModel by viewModels()
+    private var serviceBound = false
+
+    private val serviceConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            val binder = service as? TermuxService.LocalBinder ?: return
+            viewModel.onServiceBound(binder.service)
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            viewModel.onServiceUnbound()
+        }
+    }
+
+    private val photoPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) viewModel.attachUri(uri, AttachKind.Image)
+    }
+
+    private val imageFallbackLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.attachUri(uri, AttachKind.Image)
+    }
+
+    private val filePickerLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.attachUri(uri, AttachKind.File)
+    }
+
+    private val folderPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        val resolved = resolveTreePath(treeUri)
+        if (resolved != null) viewModel.addRecentProject(resolved)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        ImeInsets.configureWindow(this)
+
+        setContent {
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            AgentTermTheme {
+                AgentTermScreen(
+                    state = state,
+                    terminalSession = viewModel.terminalSessionFor(state.activeId),
+                    fontSizeSp = 13,
+                    onSelectSession = viewModel::selectSession,
+                    onCloseSession = viewModel::closeSession,
+                    onOpenLauncher = viewModel::openLauncher,
+                    onOpenVault = viewModel::openVault,
+                    onOpenPreview = viewModel::openPreview,
+                    onDismissSheet = viewModel::dismissSheet,
+                    onPickProjectFolder = { folderPickerLauncher.launch(null) },
+                    onLaunchAgent = viewModel::launchAgent,
+                    onRestartSession = viewModel::restartActiveSession,
+                    onAttachClick = { launchAttachmentPicker(state.attachMode) },
+                    onAttachToggleMode = viewModel::toggleAttachMode,
+                    onRetryAttachment = viewModel::retryAttachment,
+                    onRemoveAttachment = viewModel::removeAttachment,
+                    onSendEscape = { viewModel.sendRaw("\u001b") },
+                    onSendTab = { viewModel.sendRaw("\t") },
+                    onSendCtrlC = { viewModel.sendRaw("\u0003") },
+                    onSendUp = { viewModel.sendArrow(up = true) },
+                    onSendDown = { viewModel.sendArrow(up = false) },
+                    onSendSlash = { viewModel.sendRaw("/") },
+                    onPaste = viewModel::pasteClipboard,
+                    onRetryVaultLoad = viewModel::loadVault,
+                    onTestVaultProfile = viewModel::testVaultProfile,
+                    onSaveVaultProfile = viewModel::saveVaultProfile,
+                    onDeleteVaultProfile = viewModel::deleteVaultProfile
+                )
+            }
+        }
+
+        TermuxInstaller.setupBootstrapIfNeeded(this) {
+            viewModel.onBootstrapReady()
+        }
+        val serviceIntent = Intent(this, TermuxService::class.java)
+        startService(serviceIntent)
+        serviceBound = bindService(serviceIntent, serviceConnection, Context.BIND_AUTO_CREATE)
+    }
+
+    override fun onDestroy() {
+        if (serviceBound) {
+            unbindService(serviceConnection)
+            serviceBound = false
+        }
+        viewModel.onServiceUnbound()
+        super.onDestroy()
+    }
+
+    private fun launchAttachmentPicker(mode: AttachKind) {
+        if (mode == AttachKind.Image) {
+            val canUsePhotoPicker = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ||
+                ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(this)
+            if (canUsePhotoPicker) {
+                photoPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            } else {
+                imageFallbackLauncher.launch(arrayOf("image/*"))
+            }
+        } else {
+            filePickerLauncher.launch(
+                arrayOf("text/*", "application/pdf", "application/json", "application/octet-stream")
+            )
+        }
+    }
+
+    private fun resolveTreePath(uri: Uri?): String? {
+        uri ?: return null
+        val docId = DocumentsContract.getTreeDocumentId(uri) ?: return null
+        val parts = docId.split(":", limit = 2)
+        if (parts.size == 2 && parts[0].equals("primary", ignoreCase = true)) {
+            return "/sdcard/${parts[1]}"
+        }
+        return null
+    }
+
+    companion object {
+        @JvmStatic
+        fun newInstance(context: Context): Intent =
+            Intent(context, TermuxActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+
+        @JvmStatic
+        fun startTermuxActivity(context: Context) {
+            context.startActivity(newInstance(context))
+        }
+
+        @JvmStatic
+        fun updateTermuxActivityStyling(context: Context, recreate: Boolean) {
+            // Compose theme is locked to dark Tokens; no dynamic Activity recreation needed.
+        }
+    }
+}

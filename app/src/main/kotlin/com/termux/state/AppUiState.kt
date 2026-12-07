@@ -1,0 +1,104 @@
+package com.termux.state
+
+import androidx.compose.runtime.Immutable
+
+enum class Agent(val command: String, val labelResName: String) {
+    OpenCode("opencode", "agent_opencode"),
+    ClaudeCode("claude", "agent_claude_code"),
+    Agy("agy", "agent_agy")
+}
+
+sealed interface PtyState {
+    data object Starting : PtyState
+    data object Alive : PtyState
+    data class Exited(val code: Int) : PtyState
+    data class SpawnFailed(val reason: String) : PtyState
+}
+
+enum class AttachKind { Image, File }
+
+sealed interface AttachmentUi {
+    val id: String
+    val displayName: String
+
+    @Immutable
+    data class Copying(
+        override val id: String,
+        override val displayName: String,
+        val progress: Float,
+        val kind: AttachKind
+    ) : AttachmentUi
+
+    @Immutable
+    data class Ready(
+        override val id: String,
+        override val displayName: String,
+        val path: String,
+        val bytes: Long,
+        val kind: AttachKind
+    ) : AttachmentUi
+
+    @Immutable
+    data class Failed(
+        override val id: String,
+        override val displayName: String,
+        val reason: String,
+        val sourceUri: String,
+        val kind: AttachKind
+    ) : AttachmentUi
+}
+
+sealed interface SheetState {
+    data object Launcher : SheetState
+    data object Vault : SheetState
+    data class Preview(val id: String) : SheetState
+}
+
+@Immutable
+data class SessionUi(
+    val id: String,
+    val agent: Agent,
+    val projectName: String,
+    val workingDir: String,
+    val pty: PtyState,
+    val attachments: List<AttachmentUi> = emptyList()
+)
+
+@Immutable
+data class VaultProfileUi(
+    val id: String,
+    val name: String,
+    val baseUrl: String,
+    val apiKey: String,
+    val maskedKey: String
+)
+
+sealed interface VaultTestStatus {
+    data object Idle : VaultTestStatus
+    data object Testing : VaultTestStatus
+    data class Ok(val latencyMs: Long) : VaultTestStatus
+    data class HttpError(val code: Int) : VaultTestStatus
+    data class Error(val reason: String) : VaultTestStatus
+}
+
+@Immutable
+data class VaultScreenState(
+    val isLoading: Boolean = false,
+    val loadError: String? = null,
+    val profiles: List<VaultProfileUi> = emptyList(),
+    val testStatusById: Map<String, VaultTestStatus> = emptyMap()
+)
+
+@Immutable
+data class AppUiState(
+    val sessions: List<SessionUi> = emptyList(),
+    val activeId: String? = null,
+    val sheet: SheetState? = null,
+    val attachMode: AttachKind = AttachKind.Image,
+    val recentProjects: List<String> = emptyList(),
+    val metricsText: String? = null,
+    val vault: VaultScreenState = VaultScreenState()
+) {
+    val activeSession: SessionUi?
+        get() = sessions.firstOrNull { it.id == activeId }
+}

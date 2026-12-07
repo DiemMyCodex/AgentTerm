@@ -1,0 +1,203 @@
+package com.termux.ui.sheets
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Build
+import android.os.PersistableBundle
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.termux.R
+import com.termux.state.VaultProfileUi
+import com.termux.state.VaultTestStatus
+import com.termux.ui.icons.Lucide
+import com.termux.ui.theme.AgentTypography
+import com.termux.ui.theme.Tokens
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun VaultProfileCard(
+    profile: VaultProfileUi,
+    testStatus: VaultTestStatus,
+    onTest: () -> Unit,
+    onEdit: () -> Unit
+) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+    val stroke = Tokens.hairlineWidth(density)
+    val shape = RoundedCornerShape(Tokens.radiusChip)
+
+    var revealed by remember { mutableStateOf(false) }
+    var copied by remember { mutableStateOf(false) }
+
+    LaunchedEffect(revealed) {
+        if (revealed) {
+            delay(3000L)
+            revealed = false
+        }
+    }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1200L)
+            copied = false
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Tokens.elevated)
+            .border(width = stroke, color = Tokens.hairline, shape = shape)
+            .padding(Tokens.space12),
+        verticalArrangement = Arrangement.spacedBy(Tokens.space8)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = profile.name, style = AgentTypography.label, color = Tokens.textPrimary)
+                Text(text = profile.baseUrl, style = AgentTypography.monoSmall, color = Tokens.textTertiary)
+            }
+            Box(
+                modifier = Modifier
+                    .defaultMinSize(minWidth = Tokens.actionKeyMin, minHeight = Tokens.actionKeyMin)
+                    .semantics { contentDescription = context.getString(R.string.cd_edit) }
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onEdit),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(imageVector = Lucide.Pencil, contentDescription = null, tint = Tokens.textSecondary, modifier = Modifier.size(16.dp))
+            }
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = if (revealed) profile.apiKey else profile.maskedKey,
+                style = AgentTypography.mono.copy(fontFeatureSettings = "tnum"),
+                color = Tokens.textSecondary,
+                modifier = Modifier
+                    .weight(1f)
+                    .combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                        onLongClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            revealed = true
+                        }
+                    )
+            )
+            Box(
+                modifier = Modifier
+                    .defaultMinSize(minWidth = Tokens.actionKeyMin, minHeight = Tokens.actionKeyMin)
+                    .semantics { contentDescription = context.getString(R.string.cd_copy) }
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
+                        copySensitiveKey(context, profile.apiKey)
+                        copied = true
+                        scope.launch {
+                            delay(30_000L)
+                            clearClipboardIfMatching(context, profile.apiKey)
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (copied) Lucide.Check else Lucide.Copy,
+                    contentDescription = null,
+                    tint = if (copied) Tokens.statusAlive else Tokens.textSecondary,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .defaultMinSize(minWidth = Tokens.actionKeyMin, minHeight = Tokens.actionKeyMin)
+                    .clip(shape)
+                    .clickable(
+                        enabled = testStatus !is VaultTestStatus.Testing,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onTest
+                    )
+                    .padding(horizontal = Tokens.space8),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = when (testStatus) {
+                        VaultTestStatus.Idle -> stringResource(R.string.vault_test)
+                        VaultTestStatus.Testing -> stringResource(R.string.vault_testing)
+                        is VaultTestStatus.Ok -> stringResource(R.string.vault_test_ok, testStatus.latencyMs)
+                        is VaultTestStatus.HttpError -> stringResource(R.string.vault_test_http_err, testStatus.code)
+                        is VaultTestStatus.Error -> stringResource(R.string.vault_test_err)
+                    },
+                    style = AgentTypography.caption,
+                    color = when (testStatus) {
+                        is VaultTestStatus.Ok -> Tokens.statusAlive
+                        is VaultTestStatus.HttpError, is VaultTestStatus.Error -> Tokens.statusDead
+                        VaultTestStatus.Testing -> Tokens.textTertiary
+                        VaultTestStatus.Idle -> Tokens.accent
+                    }
+                )
+            }
+        }
+    }
+}
+
+private fun copySensitiveKey(context: Context, key: String) {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    val clip = ClipData.newPlainText("api_key", key)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        clip.description.extras = PersistableBundle().apply {
+            putBoolean("android.content.extra.IS_SENSITIVE", true)
+        }
+    }
+    cm.setPrimaryClip(clip)
+}
+
+private fun clearClipboardIfMatching(context: Context, expected: String) {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    val current = cm.primaryClip?.getItemAt(0)?.text?.toString()
+    if (current == expected) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            cm.clearPrimaryClip()
+        } else {
+            cm.setPrimaryClip(ClipData.newPlainText("", ""))
+        }
+    }
+}

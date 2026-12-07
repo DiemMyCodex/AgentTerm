@@ -1,0 +1,70 @@
+package com.termux.ui
+
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.unit.dp
+import com.termux.state.AttachKind
+import com.termux.ui.actionbar.AgentActionBar
+import com.termux.ui.theme.AgentTermTheme
+import com.termux.ui.topbar.TopBar
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
+class TouchTargetTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun actionBarAndTopBarMeetMinimumTouchTargets() {
+        composeRule.setContent {
+            AgentTermTheme {
+                TopBar(
+                    sessions = emptyList(),
+                    activeId = null,
+                    metricsText = null,
+                    onSelectSession = {},
+                    onCloseSession = {},
+                    onOpenLauncher = {},
+                    onOpenVault = {}
+                )
+                AgentActionBar(
+                    hasActiveSession = true,
+                    attachMode = AttachKind.Image,
+                    onAttachClick = {},
+                    onAttachToggleMode = {},
+                    onSendEscape = {},
+                    onSendTab = {},
+                    onSendCtrlC = {},
+                    onSendUp = {},
+                    onSendDown = {},
+                    onSendSlash = {},
+                    onPaste = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Launch new agent session")
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+        composeRule.onNodeWithContentDescription("Open key vault")
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+        composeRule.onNodeWithContentDescription("Attach image (long-press for file)")
+            .assertWidthIsAtLeast(44.dp)
+            .assertHeightIsAtLeast(44.dp)
+        composeRule.onNodeWithContentDescription("ESC")
+            .assertWidthIsAtLeast(44.dp)
+            .assertHeightIsAtLeast(44.dp)
+        composeRule.onNodeWithContentDescription("Paste from clipboard")
+            .assertWidthIsAtLeast(44.dp)
+            .assertHeightIsAtLeast(44.dp)
+    }
+}

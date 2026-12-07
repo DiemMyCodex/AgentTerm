@@ -1,0 +1,142 @@
+package com.termux.ui.topbar
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.termux.R
+import com.termux.state.SessionUi
+import com.termux.ui.icons.Lucide
+import com.termux.ui.theme.AgentTypography
+import com.termux.ui.theme.Tokens
+
+@Composable
+fun TopBar(
+    sessions: List<SessionUi>,
+    activeId: String?,
+    metricsText: String?,
+    onSelectSession: (String) -> Unit,
+    onCloseSession: (String) -> Unit,
+    onOpenLauncher: () -> Unit,
+    onOpenVault: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    val stroke = Tokens.hairlineWidth(density)
+    val newSessionDesc = stringResource(R.string.cd_new_session)
+    val vaultDesc = stringResource(R.string.cd_open_vault)
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Tokens.surface)
+            .statusBarsPadding()
+    ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val showMetrics = metricsText != null && maxWidth >= 400.dp
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(Tokens.topBarHeight),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LazyRow(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = Tokens.screenHorizontal),
+                    horizontalArrangement = Arrangement.spacedBy(Tokens.space8),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items(sessions, key = { it.id }) { session ->
+                        SessionPill(
+                            session = session,
+                            active = session.id == activeId,
+                            onSelect = { onSelectSession(session.id) },
+                            onClose = { onCloseSession(session.id) }
+                        )
+                    }
+                }
+
+                if (showMetrics && metricsText != null) {
+                    Text(
+                        text = metricsText,
+                        style = AgentTypography.caption,
+                        color = Tokens.textTertiary,
+                        modifier = Modifier.padding(end = Tokens.space8)
+                    )
+                }
+
+                TopBarIconButton(
+                    icon = Lucide.Key,
+                    description = vaultDesc,
+                    onClick = onOpenVault
+                )
+
+                TopBarIconButton(
+                    icon = Lucide.Plus,
+                    description = newSessionDesc,
+                    onClick = onOpenLauncher
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(stroke)
+                .background(Tokens.hairline)
+        )
+    }
+}
+
+@Composable
+private fun TopBarIconButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(Tokens.touchTargetMin)
+            .semantics { contentDescription = description }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Tokens.textSecondary,
+            modifier = Modifier.size(Tokens.iconSize)
+        )
+    }
+}

@@ -1,0 +1,252 @@
+plugins {
+    id "com.android.application"
+    id "org.jetbrains.kotlin.android"
+    id "org.jetbrains.kotlin.plugin.compose"
+    id "io.gitlab.arturbosch.detekt"
+}
+
+ext {
+    packageVariant = System.getenv("TERMUX_PACKAGE_VARIANT") ?: "apt-android-7"
+}
+
+android {
+    namespace "com.termux"
+
+    compileSdkVersion project.properties.compileSdkVersion.toInteger()
+    ndkVersion = System.getenv("JITPACK_NDK_VERSION") ?: project.properties.ndkVersion
+    def appVersionName = System.getenv("TERMUX_APP_VERSION_NAME") ?: ""
+    def apkVersionTag = System.getenv("TERMUX_APK_VERSION_TAG") ?: ""
+
+    defaultConfig {
+        applicationId "com.aiterm"
+        minSdkVersion project.properties.minSdkVersion.toInteger()
+        targetSdkVersion project.properties.targetSdkVersion.toInteger()
+        versionCode 1
+        versionName "0.1.0"
+
+        if (appVersionName) versionName = appVersionName
+        validateVersionName(versionName)
+
+        ndk {
+            abiFilters "arm64-v8a"
+        }
+
+        buildConfigField "String", "TERMUX_PACKAGE_VARIANT", "\"" + project.ext.packageVariant + "\""
+
+        manifestPlaceholders.TERMUX_PACKAGE_NAME = "com.aiterm"
+        manifestPlaceholders.TERMUX_APP_NAME = "AgentTerm"
+        manifestPlaceholders.TERMUX_API_APP_NAME = "AgentTerm:API"
+        manifestPlaceholders.TERMUX_BOOT_APP_NAME = "AgentTerm:Boot"
+        manifestPlaceholders.TERMUX_FLOAT_APP_NAME = "AgentTerm:Float"
+        manifestPlaceholders.TERMUX_STYLING_APP_NAME = "AgentTerm:Styling"
+        manifestPlaceholders.TERMUX_TASKER_APP_NAME = "AgentTerm:Tasker"
+        manifestPlaceholders.TERMUX_WIDGET_APP_NAME = "AgentTerm:Widget"
+
+        externalNativeBuild {
+            ndkBuild {
+                cFlags "-std=c11", "-Wall", "-Wextra", "-Werror", "-Os", "-fno-stack-protector", "-Wl,--gc-sections"
+            }
+        }
+    }
+
+    signingConfigs {
+        debug {
+            storeFile file('testkey_untrusted.jks')
+            keyAlias 'alias'
+            storePassword 'xrj45yWGLbsO7W0v'
+            keyPassword 'xrj45yWGLbsO7W0v'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            signingConfig signingConfigs.debug
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        coreLibraryDesugaringEnabled true
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    externalNativeBuild {
+        ndkBuild {
+            path "src/main/cpp/Android.mk"
+        }
+    }
+
+    lint {
+        disable 'ProtectedPermissions', 'ExpiredTargetSdkVersion'
+        abortOnError true
+    }
+
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+        }
+    }
+
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging true
+        }
+    }
+
+    applicationVariants.all { variant ->
+        variant.outputs.all { output ->
+            def suffix = variant.buildType.name
+            def tag = apkVersionTag ? apkVersionTag : "${project.ext.packageVariant}-${suffix}"
+            outputFileName = new File("agentterm_${tag}_arm64-v8a.apk")
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+        compose true
+    }
+}
+
+detekt {
+    config.setFrom(files("$rootDir/detekt.yml"))
+    buildUponDefaultConfig = true
+    parallel = true
+}
+
+dependencies {
+    def composeBom = platform("androidx.compose:compose-bom:2025.05.00")
+    implementation composeBom
+    androidTestImplementation composeBom
+    testImplementation composeBom
+
+    implementation "androidx.annotation:annotation:1.9.1"
+    implementation "androidx.core:core-ktx:1.15.0"
+    implementation "androidx.appcompat:appcompat:1.7.0"
+    implementation "androidx.activity:activity-compose:1.10.1"
+    implementation "androidx.lifecycle:lifecycle-runtime-compose:2.8.7"
+    implementation "androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7"
+    implementation "androidx.compose.ui:ui"
+    implementation "androidx.compose.foundation:foundation"
+    implementation "androidx.compose.material3:material3"
+    implementation "androidx.compose.ui:ui-tooling-preview"
+    implementation "androidx.security:security-crypto:1.1.0-alpha06"
+    implementation "androidx.profileinstaller:profileinstaller:1.4.1"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.1"
+
+    implementation project(":terminal-view")
+    implementation project(":termux-shared")
+
+    debugImplementation "androidx.compose.ui:ui-tooling"
+    debugImplementation "androidx.compose.ui:ui-test-manifest"
+
+    testImplementation "junit:junit:4.13.2"
+    testImplementation "org.robolectric:robolectric:4.14.1"
+    testImplementation "androidx.compose.ui:ui-test-junit4"
+    testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.1"
+    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"
+}
+
+task versionName {
+    doLast {
+        print android.defaultConfig.versionName
+    }
+}
+
+def validateVersionName(String versionName) {
+    if (!java.util.regex.Pattern.matches("^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?\$", versionName))
+        throw new GradleException("Invalid semantic versionName: " + versionName)
+}
+
+def downloadBootstrap(String arch, String expectedChecksum, String version) {
+    def digest = java.security.MessageDigest.getInstance("SHA-256")
+    def localPath = "src/main/cpp/bootstrap-" + arch + ".upstream.zip"
+    def file = new File(projectDir, localPath)
+    if (file.exists()) {
+        def buffer = new byte[8192]
+        new FileInputStream(file).withCloseable { input ->
+            while (true) {
+                def readBytes = input.read(buffer)
+                if (readBytes < 0) break
+                digest.update(buffer, 0, readBytes)
+            }
+        }
+        def checksum = new BigInteger(1, digest.digest()).toString(16).padLeft(64, "0")
+        if (checksum == expectedChecksum) {
+            return
+        }
+        file.delete()
+    }
+
+    def remoteUrl = "https://github.com/termux/termux-packages/releases/download/bootstrap-" + version + "/bootstrap-" + arch + ".zip"
+    logger.quiet("Downloading " + remoteUrl + " ...")
+
+    file.parentFile.mkdirs()
+    new BufferedOutputStream(new FileOutputStream(file)).withCloseable { out ->
+        def connection = new URL(remoteUrl).openConnection()
+        connection.setInstanceFollowRedirects(true)
+        def digestStream = new java.security.DigestInputStream(connection.inputStream, digest)
+        out << digestStream
+    }
+
+    def checksum = new BigInteger(1, digest.digest()).toString(16).padLeft(64, "0")
+    if (checksum != expectedChecksum) {
+        file.delete()
+        throw new GradleException("Wrong checksum for " + remoteUrl + ": expected=" + expectedChecksum + ", actual=" + checksum)
+    }
+}
+
+clean {
+    doLast {
+        def tree = fileTree(new File(projectDir, 'src/main/cpp'))
+        tree.include 'bootstrap-*.zip'
+        tree.include '.patched.stamp'
+        tree.each { it.delete() }
+    }
+}
+
+task downloadBootstraps() {
+    doLast {
+        def packageVariant = project.ext.packageVariant
+        if (packageVariant == "apt-android-7") {
+            def version = "2026.02.12-r1%2Bapt.android-7"
+            downloadBootstrap("aarch64", "ea2aeba8819e517db711f8c32369e89e7c52cee73e07930ff91185e1ab93f4f3", version)
+        } else {
+            throw new GradleException("Unsupported TERMUX_PACKAGE_VARIANT \"" + packageVariant + "\"")
+        }
+    }
+}
+
+task patchBootstrap(dependsOn: downloadBootstraps) {
+    doLast {
+        def upstream = new File(projectDir, "src/main/cpp/bootstrap-aarch64.upstream.zip")
+        def patched = new File(projectDir, "src/main/cpp/bootstrap-aarch64.zip")
+        def stamp = new File(projectDir, "src/main/cpp/.patched.stamp")
+        def expectedStamp = "com.aiterm:" + upstream.length()
+        if (patched.exists() && stamp.exists() && stamp.text == expectedStamp) {
+            return
+        }
+        def script = new File(rootDir, "scripts/patch_bootstrap.py")
+        def proc = ["python3", script.absolutePath, upstream.absolutePath, patched.absolutePath].execute()
+        proc.waitForProcessOutput(System.out, System.err)
+        if (proc.exitValue() != 0) {
+            throw new GradleException("patch_bootstrap.py failed with exit code " + proc.exitValue())
+        }
+        stamp.text = expectedStamp
+    }
+}
+
+afterEvaluate {
+    android.applicationVariants.all { variant ->
+        variant.javaCompileProvider.get().dependsOn(patchBootstrap)
+    }
+}

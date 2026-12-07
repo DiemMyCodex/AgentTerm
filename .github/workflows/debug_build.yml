@@ -36,7 +36,7 @@ jobs:
           yes | "${SDKMANAGER}" --licenses >/dev/null 2>&1 || true
 
       - name: Setup Gradle cache
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Cache upstream bootstrap
         uses: actions/cache@v4

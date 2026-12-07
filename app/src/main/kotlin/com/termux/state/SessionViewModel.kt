@@ -1,8 +1,6 @@
 package com.termux.state
 
 import android.app.Application
-import android.content.ClipboardManager
-import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -220,22 +218,11 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
     fun sendRaw(bytes: String) { _uiState.value.activeId?.let { sessionBindings[it]?.write(bytes) } }
 
     fun sendArrow(up: Boolean) {
-        val session = _uiState.value.activeId?.let { sessionBindings[it] } ?: return
-        val appCursor = session.emulator?.isCursorKeysApplicationMode == true
-        val seq = when {
-            up && appCursor -> "\u001bOA"
-            up -> "\u001b[A"
-            appCursor -> "\u001bOB"
-            else -> "\u001b[B"
-        }
-        session.write(seq)
+        _uiState.value.activeId?.let { sessionBindings[it] }?.let { PtySpawner.sendArrow(it, up) }
     }
 
     fun pasteClipboard() {
-        val session = _uiState.value.activeId?.let { sessionBindings[it] } ?: return
-        val cm = getApplication<Application>().getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-        val text = cm.primaryClip?.getItemAt(0)?.coerceToText(getApplication())?.toString()
-        if (!text.isNullOrEmpty()) session.emulator?.paste(text) ?: session.write(text)
+        _uiState.value.activeId?.let { sessionBindings[it] }?.let { PtySpawner.pasteClipboard(getApplication(), it) }
     }
 
     fun loadVault() = vaultCoordinator.load()

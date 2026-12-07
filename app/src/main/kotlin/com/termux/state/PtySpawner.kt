@@ -1,8 +1,11 @@
 package com.termux.state
 
+import android.content.ClipboardManager
+import android.content.Context
 import com.termux.app.TermuxService
 import com.termux.shared.termux.TermuxConstants
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession
+import com.termux.terminal.TerminalSession
 import com.termux.ui.attach.PathEscape
 
 object PtySpawner {
@@ -38,5 +41,22 @@ object PtySpawner {
             "${agent.command}:$id",
             AgentShellEnvironment(profile)
         )
+    }
+
+    fun sendArrow(session: TerminalSession, up: Boolean) {
+        val appCursor = session.emulator?.isCursorKeysApplicationMode == true
+        val seq = when {
+            up && appCursor -> "\u001bOA"
+            up -> "\u001b[A"
+            appCursor -> "\u001bOB"
+            else -> "\u001b[B"
+        }
+        session.write(seq)
+    }
+
+    fun pasteClipboard(context: Context, session: TerminalSession) {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        val text = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
+        if (!text.isNullOrEmpty()) session.emulator?.paste(text) ?: session.write(text)
     }
 }

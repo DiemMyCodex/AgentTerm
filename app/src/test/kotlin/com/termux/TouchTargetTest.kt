@@ -4,9 +4,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import com.termux.state.AttachKind
@@ -40,7 +40,7 @@ class TouchTargetTest {
     fun compact360dpScrollableActionBarMeetsMinimumTouchTargets() {
         renderChrome()
         assertTopBarAndLeadingKeys()
-        composeRule.onNode(hasScrollAction())
+        composeRule.onNodeWithTag("agent_action_bar_scroll")
             .performScrollToNode(hasContentDescription("Paste from clipboard"))
         composeRule.onNodeWithContentDescription("Paste from clipboard")
             .assertWidthIsAtLeast(44.dp)

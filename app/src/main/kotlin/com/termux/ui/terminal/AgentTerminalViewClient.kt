@@ -5,7 +5,6 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.graphics.toArgb
-import com.termux.shared.termux.extrakeys.ExtraKeysView
 import com.termux.shared.termux.extrakeys.SpecialButton
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties
 import com.termux.state.GlassSettingsStore
@@ -31,13 +30,12 @@ fun applyDefaultTerminalPalette() {
 
 class AgentTerminalViewClient(
     private val context: Context,
-    private val terminalViewProvider: () -> TerminalView,
-    private val extraKeysProvider: () -> ExtraKeysView?,
+    private val terminalView: TerminalView,
+    private val holder: TerminalViewportHolder,
     private val fontSizeSpProvider: () -> Int,
     private val onFontSizeChange: (Int) -> Unit,
     private val isSelectedProvider: () -> Boolean,
-    private val imeComposingProvider: () -> Boolean = { true },
-    private val onTap: () -> Unit
+    private val imeComposingProvider: () -> Boolean = { true }
 ) : TerminalViewClient {
 
     private var virtualCtrlDown = false
@@ -55,11 +53,9 @@ class AgentTerminalViewClient(
     }
 
     override fun onSingleTapUp(e: MotionEvent) {
-        val view = terminalViewProvider()
-        view.requestFocus()
+        terminalView.requestFocus()
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-        imm?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
-        onTap()
+        imm?.showSoftInput(terminalView, InputMethodManager.SHOW_IMPLICIT)
     }
 
     override fun shouldBackButtonBeMappedToEscape(): Boolean =
@@ -105,17 +101,17 @@ class AgentTerminalViewClient(
 
     override fun onLongPress(event: MotionEvent): Boolean = false
     override fun readControlKey(): Boolean =
-        virtualCtrlDown || extraKeysProvider()?.readSpecialButton(SpecialButton.CTRL, true) == true
+        virtualCtrlDown || holder.extraKeysView?.readSpecialButton(SpecialButton.CTRL, true) == true
     override fun readAltKey(): Boolean =
-        extraKeysProvider()?.readSpecialButton(SpecialButton.ALT, true) == true
+        holder.extraKeysView?.readSpecialButton(SpecialButton.ALT, true) == true
     override fun readShiftKey(): Boolean =
-        extraKeysProvider()?.readSpecialButton(SpecialButton.SHIFT, true) == true
+        holder.extraKeysView?.readSpecialButton(SpecialButton.SHIFT, true) == true
     override fun readFnKey(): Boolean =
-        virtualFnDown || extraKeysProvider()?.readSpecialButton(SpecialButton.FN, true) == true
+        virtualFnDown || holder.extraKeysView?.readSpecialButton(SpecialButton.FN, true) == true
     override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean = false
 
     override fun onEmulatorSet() {
-        applySessionPalette(terminalViewProvider().mEmulator?.mColors)
+        applySessionPalette(terminalView.mEmulator?.mColors)
     }
 
     override fun logError(tag: String?, message: String?) = Unit

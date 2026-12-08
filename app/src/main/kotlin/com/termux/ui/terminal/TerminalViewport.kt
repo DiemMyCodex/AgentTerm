@@ -112,13 +112,12 @@ fun TerminalViewport(
                         setTerminalViewClient(
                             AgentTerminalViewClient(
                                 context = ctx,
-                                terminalViewProvider = { this },
-                                extraKeysProvider = { holder.extraKeysView },
+                                terminalView = this,
+                                holder = holder,
                                 fontSizeSpProvider = { fontSizeState },
                                 onFontSizeChange = { onFontSizeChangeState(it) },
                                 isSelectedProvider = { !sheetOpenState },
-                                imeComposingProvider = { imeComposingState },
-                                onTap = onTerminalTapped
+                                imeComposingProvider = { imeComposingState }
                             )
                         )
                         setTextSize(fontSizePx)

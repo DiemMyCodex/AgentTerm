@@ -50,7 +50,6 @@ fun AgentTermScreen(
     onQuickLaunchShell: () -> Unit,
     onOpenVault: () -> Unit,
     onSelectGlassMode: (GlassMode) -> Unit,
-    onToggleImeComposing: (Boolean) -> Unit = {},
     onOpenPreview: (String) -> Unit,
     onDismissSheet: () -> Unit,
     onPickProjectFolder: () -> Unit,
@@ -59,8 +58,9 @@ fun AgentTermScreen(
     onGrantStorage: () -> Unit,
     onCopyInstallCommand: (String) -> Unit,
     onDismissBanner: () -> Unit,
-    onAttachClick: () -> Unit,
-    onAttachToggleMode: () -> Unit,
+    onPickImage: () -> Unit,
+    onPickFile: () -> Unit,
+    onPasteImage: () -> Unit,
     onRetryAttachment: (AttachmentUi.Failed) -> Unit,
     onRemoveAttachment: (String) -> Unit,
     onSendEscape: () -> Unit,
@@ -115,7 +115,6 @@ fun AgentTermScreen(
                     terminalSession = terminalSession,
                     fontSizeSp = fontSizeSp,
                     onFontSizeChange = onFontSizeChange,
-                    imeComposingEnabled = state.imeComposingEnabled,
                     isSheetOpen = state.sheet != null,
                     banner = state.banner,
                     holder = viewportHolder,
@@ -152,18 +151,18 @@ fun AgentTermScreen(
                     if (activeSession?.agent == Agent.Shell) {
                         ShellExtraKeysBar(
                             hasActiveSession = true,
-                            attachMode = state.attachMode,
+                            onPickImage = onPickImage,
+                            onPickFile = onPickFile,
+                            onPasteImage = onPasteImage,
                             reloadTick = state.extraKeysReloadTick,
-                            viewportHolder = viewportHolder,
-                            onAttachClick = onAttachClick,
-                            onAttachToggleMode = onAttachToggleMode
+                            viewportHolder = viewportHolder
                         )
                     } else {
                         AgentActionBar(
                             hasActiveSession = activeSession != null,
-                            attachMode = state.attachMode,
-                            onAttachClick = onAttachClick,
-                            onAttachToggleMode = onAttachToggleMode,
+                            onPickImage = onPickImage,
+                            onPickFile = onPickFile,
+                            onPasteImage = onPasteImage,
                             onSendEscape = onSendEscape,
                             onSendTab = onSendTab,
                             onSendCtrlC = onSendCtrlC,
@@ -206,8 +205,6 @@ fun AgentTermScreen(
                         state = state.vault,
                         glassMode = state.glassMode,
                         onSelectGlassMode = onSelectGlassMode,
-                        imeComposingEnabled = state.imeComposingEnabled,
-                        onToggleImeComposing = onToggleImeComposing,
                         onRetryLoad = onRetryVaultLoad,
                         onTestProfile = onTestVaultProfile,
                         onSaveProfile = onSaveVaultProfile,

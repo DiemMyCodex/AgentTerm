@@ -45,8 +45,7 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
             homePath = homePath,
             glassMode = settingsStore.loadGlassMode(),
             isPowerSave = GlassSettingsStore.isPowerSave(application),
-            fontSizeSp = settingsStore.loadFontSizeSp(),
-            imeComposingEnabled = settingsStore.loadImeComposingEnabled()
+            fontSizeSp = settingsStore.loadFontSizeSp()
         )
     )
     val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
@@ -134,12 +133,6 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun toggleAttachMode() {
-        _uiState.update { state ->
-            state.copy(attachMode = if (state.attachMode == AttachKind.Image) AttachKind.File else AttachKind.Image)
-        }
-    }
-
     fun addRecentProject(path: String) {
         _uiState.update { it.copy(recentProjects = (listOf(path) + it.recentProjects.filterNot { p -> p == path }).take(3)) }
     }
@@ -176,11 +169,6 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun bumpExtraKeysReload() = _uiState.update { it.copy(extraKeysReloadTick = it.extraKeysReloadTick + 1) }
-
-    fun setImeComposingEnabled(enabled: Boolean) {
-        settingsStore.saveImeComposingEnabled(enabled)
-        _uiState.update { it.copy(imeComposingEnabled = enabled) }
-    }
 
     fun launchShellQuick() {
         emitHaptic(isError = false)

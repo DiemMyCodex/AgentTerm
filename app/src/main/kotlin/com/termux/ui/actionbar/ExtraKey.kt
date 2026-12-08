@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.termux.ui.theme.AgentTypography
 import com.termux.ui.theme.HapticCompat
 import com.termux.ui.theme.LocalGlassTheme
@@ -52,7 +51,6 @@ fun ExtraKey(
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
     onLongPressAction: (() -> Unit)? = null,
-    holdHint: String? = null,
     emphasis: KeyEmphasis = KeyEmphasis.None
 ) {
     val density = LocalDensity.current
@@ -146,18 +144,6 @@ fun ExtraKey(
                     style = AgentTypography.label,
                     color = textColor,
                     maxLines = 1
-                )
-            }
-            if (holdHint != null) {
-                Text(
-                    text = holdHint,
-                    fontSize = 9.sp,
-                    lineHeight = 9.sp,
-                    color = if (isPressed) Tokens.textPrimary else Tokens.textTertiary,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 4.dp, bottom = 1.dp)
                 )
             }
         }

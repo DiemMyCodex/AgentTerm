@@ -30,7 +30,6 @@ import com.termux.shared.termux.extrakeys.ExtraKeysView
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants
 import com.termux.shared.termux.terminal.io.TerminalExtraKeys
-import com.termux.state.AttachKind
 import com.termux.ui.attach.AttachButton
 import com.termux.ui.terminal.TerminalViewportHolder
 import com.termux.ui.theme.LocalGlassTheme
@@ -81,11 +80,11 @@ private fun loadExtraKeysInfo(context: Context): ExtraKeysInfo {
 @Composable
 fun ShellExtraKeysBar(
     hasActiveSession: Boolean,
-    attachMode: AttachKind,
+    onPickImage: () -> Unit,
+    onPickFile: () -> Unit,
+    onPasteImage: () -> Unit,
     reloadTick: Int,
     viewportHolder: TerminalViewportHolder,
-    onAttachClick: () -> Unit,
-    onAttachToggleMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -135,10 +134,10 @@ fun ShellExtraKeysBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             AttachButton(
-                mode = attachMode,
                 enabled = hasActiveSession,
-                onClick = onAttachClick,
-                onLongPress = onAttachToggleMode,
+                onPickImage = onPickImage,
+                onPickFile = onPickFile,
+                onPasteImage = onPasteImage,
                 modifier = Modifier.width(Tokens.actionKeyMin)
             )
             AndroidView(

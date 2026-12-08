@@ -46,8 +46,6 @@ fun VaultSheet(
     state: VaultScreenState,
     glassMode: GlassMode,
     onSelectGlassMode: (GlassMode) -> Unit,
-    imeComposingEnabled: Boolean = true,
-    onToggleImeComposing: (Boolean) -> Unit = {},
     onRetryLoad: () -> Unit,
     onTestProfile: (VaultProfileUi) -> Unit,
     onSaveProfile: (id: String?, name: String, baseUrl: String, apiKey: String) -> Unit,
@@ -153,15 +151,6 @@ fun VaultSheet(
                     ),
                     selected = glassMode,
                     onSelect = onSelectGlassMode
-                )
-                OptionRowSelector(
-                    title = stringResource(R.string.vault_ime_section),
-                    options = listOf(
-                        true to stringResource(R.string.ime_telex_on),
-                        false to stringResource(R.string.ime_raw_off)
-                    ),
-                    selected = imeComposingEnabled,
-                    onSelect = onToggleImeComposing
                 )
             }
         }

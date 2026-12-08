@@ -101,8 +101,6 @@ public final class TerminalView extends View {
     /** If non-zero, this is the last unicode code point received if that was a combining character. */
     int mCombiningAccent;
 
-    private final TerminalComposingTracker mComposingTracker = new TerminalComposingTracker();
-
     /**
      * The current AutoFill type returned for {@link View#getAutofillType()} by {@link #getAutofillType()}.
      *
@@ -310,7 +308,6 @@ public final class TerminalView extends View {
         mTermSession = session;
         mEmulator = null;
         mCombiningAccent = 0;
-        mComposingTracker.reset();
 
         // The emulator's cached value will be read in `updateSize()` when emulator is set.
         setTopRow(0, false);
@@ -329,11 +326,8 @@ public final class TerminalView extends View {
         // an alternate view is not selected, like an EditText. This is necessary if an activity is
         // initially started with the alternate view or if activity is returned to from another app
         // and the alternate view was the one selected the last time.
-        mComposingTracker.reset();
         if (mClient.isTerminalViewSelected()) {
-            if (mClient.shouldUseImeComposing()) {
-                outAttrs.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_NORMAL;
-            } else if (mClient.shouldEnforceCharBasedInput()) {
+            if (mClient.shouldEnforceCharBasedInput()) {
                 // Some keyboards seems do not reset the internal state on TYPE_NULL.
                 // Affects mostly Samsung stock keyboards.
                 // https://github.com/termux/termux-app/issues/686
@@ -368,30 +362,9 @@ public final class TerminalView extends View {
         return new BaseInputConnection(this, true) {
 
             @Override
-            public boolean setComposingText(CharSequence text, int newCursorPosition) {
-                if (TERMINAL_VIEW_KEY_LOGGING_ENABLED) {
-                    mClient.logInfo(LOG_TAG, "IME: setComposingText(\"" + text + "\", " + newCursorPosition + ")");
-                }
-                if (AT_IME_LOGGING) {
-                    Log.d(AT_IME_TAG, "setComposingText(\"" + text + "\") editable=" + getEditable());
-                }
-                super.setComposingText(text, newCursorPosition);
-                if (mEmulator == null) return true;
-                if (mClient.shouldUseImeComposing()) {
-                    applyComposingDiff(mComposingTracker.updateTo(getEditable()));
-                }
-                return true;
-            }
-
-            @Override
             public boolean sendKeyEvent(KeyEvent event) {
                 if (AT_IME_LOGGING) {
-                    Log.d(AT_IME_TAG, "sendKeyEvent(" + event + ") composing=" + mComposingTracker.getComposingText());
-                }
-                Editable current = getEditable();
-                if (current != null && !mComposingTracker.getComposingText().isEmpty()) {
-                    mComposingTracker.reset();
-                    current.clear();
+                    Log.d(AT_IME_TAG, "sendKeyEvent(" + event + ")");
                 }
                 return super.sendKeyEvent(event);
             }
@@ -404,13 +377,8 @@ public final class TerminalView extends View {
                 }
                 super.finishComposingText();
 
-                Editable content = getEditable();
-                if (mEmulator != null) {
-                    applyComposingDiff(mComposingTracker.commit(content));
-                } else {
-                    mComposingTracker.reset();
-                }
-                content.clear();
+                sendTextToTerminal(getEditable());
+                getEditable().clear();
                 return true;
             }
 
@@ -424,14 +392,10 @@ public final class TerminalView extends View {
                 }
                 super.commitText(text, newCursorPosition);
 
-                Editable content = getEditable();
-                if (mEmulator == null) {
-                    mComposingTracker.reset();
-                    content.clear();
-                    return true;
-                }
+                if (mEmulator == null) return true;
 
-                applyComposingDiff(mComposingTracker.commit(content));
+                Editable content = getEditable();
+                sendTextToTerminal(content);
                 content.clear();
                 return true;
             }
@@ -444,27 +408,9 @@ public final class TerminalView extends View {
                 if (AT_IME_LOGGING) {
                     Log.d(AT_IME_TAG, "deleteSurroundingText(" + leftLength + ", " + rightLength + ")");
                 }
-                if (mEmulator != null) {
-                    stopTextSelectionMode();
-                    for (int i = 0; i < leftLength; i++) {
-                        handleKeyCode(KeyEvent.KEYCODE_DEL, 0);
-                    }
-                }
-                boolean result = super.deleteSurroundingText(leftLength, rightLength);
-                mComposingTracker.syncAfterDeleteSurrounding(getEditable());
-                return result;
-            }
-
-            private void applyComposingDiff(TerminalComposingTracker.Diff diff) {
-                if (diff.deleteCodePoints > 0) {
-                    stopTextSelectionMode();
-                    for (int i = 0; i < diff.deleteCodePoints; i++) {
-                        handleKeyCode(KeyEvent.KEYCODE_DEL, 0);
-                    }
-                }
-                if (!diff.appendText.isEmpty()) {
-                    sendTextToTerminal(diff.appendText);
-                }
+                KeyEvent deleteKey = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL);
+                for (int i = 0; i < leftLength; i++) sendKeyEvent(deleteKey);
+                return super.deleteSurroundingText(leftLength, rightLength);
             }
 
             void sendTextToTerminal(CharSequence text) {
@@ -877,10 +823,6 @@ public final class TerminalView extends View {
             return true;
         } else if (keyCode == KeyEvent.KEYCODE_LANGUAGE_SWITCH) {
             return super.onKeyDown(keyCode, event);
-        }
-
-        if (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_TAB || keyCode == KeyEvent.KEYCODE_ESCAPE) {
-            mComposingTracker.reset();
         }
 
         final int metaState = event.getMetaState();

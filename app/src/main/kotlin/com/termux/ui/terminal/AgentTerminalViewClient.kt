@@ -34,8 +34,7 @@ class AgentTerminalViewClient(
     private val holder: TerminalViewportHolder,
     private val fontSizeSpProvider: () -> Int,
     private val onFontSizeChange: (Int) -> Unit,
-    private val isSelectedProvider: () -> Boolean,
-    private val imeComposingProvider: () -> Boolean = { true }
+    private val isSelectedProvider: () -> Boolean
 ) : TerminalViewClient {
 
     private var virtualCtrlDown = false
@@ -65,7 +64,6 @@ class AgentTerminalViewClient(
     override fun shouldEnforceCharBasedInput(): Boolean =
         TermuxAppSharedProperties.init(context).isEnforcingCharBasedInput()
 
-    override fun shouldUseImeComposing(): Boolean = imeComposingProvider()
     override fun shouldUseCtrlSpaceWorkaround(): Boolean = false
     override fun isTerminalViewSelected(): Boolean = isSelectedProvider()
     override fun copyModeChanged(copyMode: Boolean) = Unit

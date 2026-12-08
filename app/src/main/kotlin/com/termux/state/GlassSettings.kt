@@ -30,20 +30,10 @@ class GlassSettingsStore(private val context: Context) {
         prefs.edit().putInt(KEY_FONT_SIZE_SP, sp.coerceIn(MIN_FONT_SP, MAX_FONT_SP)).apply()
     }
 
-    fun loadImeComposingEnabled(): Boolean {
-        if (prefs.contains(KEY_IME_COMPOSING)) return prefs.getBoolean(KEY_IME_COMPOSING, true)
-        return ImeComposingDefaults.shouldEnable(context)
-    }
-
-    fun saveImeComposingEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_IME_COMPOSING, enabled).apply()
-    }
-
     companion object {
         private const val PREFS_NAME = "agentterm_ui_prefs"
         private const val KEY_GLASS_MODE = "glass_mode"
         private const val KEY_FONT_SIZE_SP = "terminal_font_sp"
-        private const val KEY_IME_COMPOSING = "ime_composing_enabled"
         const val MIN_FONT_SP = 8
         const val MAX_FONT_SP = 28
         const val DEFAULT_FONT_SP = 13

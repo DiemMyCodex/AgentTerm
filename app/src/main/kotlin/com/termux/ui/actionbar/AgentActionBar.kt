@@ -29,7 +29,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.termux.R
-import com.termux.state.AttachKind
 import com.termux.state.CtrlMode
 import com.termux.ui.attach.AttachButton
 import com.termux.ui.icons.Lucide
@@ -45,16 +44,15 @@ private data class KeySpec(
     val description: String,
     val onAction: () -> Unit,
     val onLongPressAction: (() -> Unit)? = null,
-    val holdHint: String? = null,
     val isCtrl: Boolean = false
 )
 
 @Composable
 fun AgentActionBar(
     hasActiveSession: Boolean,
-    attachMode: AttachKind,
-    onAttachClick: () -> Unit,
-    onAttachToggleMode: () -> Unit,
+    onPickImage: () -> Unit,
+    onPickFile: () -> Unit,
+    onPasteImage: () -> Unit,
     onSendEscape: () -> Unit,
     onSendTab: () -> Unit,
     onSendCtrlC: () -> Unit,
@@ -79,9 +77,31 @@ fun AgentActionBar(
     val ctrlLabel = stringResource(R.string.action_ctrl)
     val ctrlCLabel = stringResource(R.string.action_ctrl_c)
     val slashLabel = stringResource(R.string.action_slash)
-    val leftHint = stringResource(R.string.hold_hint_left)
-    val rightHint = stringResource(R.string.hold_hint_right)
     val keys = listOf(
+        KeySpec(
+            "left",
+            icon = Lucide.ArrowLeft,
+            description = stringResource(R.string.cd_arrow_left),
+            onAction = onSendLeft
+        ),
+        KeySpec(
+            "right",
+            icon = Lucide.ArrowRight,
+            description = stringResource(R.string.cd_arrow_right),
+            onAction = onSendRight
+        ),
+        KeySpec(
+            "up",
+            icon = Lucide.ArrowUp,
+            description = stringResource(R.string.cd_arrow_up),
+            onAction = onSendUp
+        ),
+        KeySpec(
+            "down",
+            icon = Lucide.ArrowDown,
+            description = stringResource(R.string.cd_arrow_down),
+            onAction = onSendDown
+        ),
         KeySpec("esc", label = escLabel, description = escLabel, onAction = onSendEscape),
         KeySpec("tab", label = tabLabel, description = tabLabel, onAction = onSendTab),
         KeySpec(
@@ -93,22 +113,6 @@ fun AgentActionBar(
             isCtrl = true
         ),
         KeySpec("ctrl_c", label = ctrlCLabel, description = ctrlCLabel, onAction = onSendCtrlC),
-        KeySpec(
-            "up",
-            icon = Lucide.ArrowUp,
-            description = stringResource(R.string.cd_arrow_up),
-            onAction = onSendUp,
-            onLongPressAction = onSendLeft,
-            holdHint = leftHint
-        ),
-        KeySpec(
-            "down",
-            icon = Lucide.ArrowDown,
-            description = stringResource(R.string.cd_arrow_down),
-            onAction = onSendDown,
-            onLongPressAction = onSendRight,
-            holdHint = rightHint
-        ),
         KeySpec("slash", label = slashLabel, description = slashLabel, onAction = onSendSlash),
         KeySpec("paste", icon = Lucide.ClipboardPaste, description = stringResource(R.string.cd_paste), onAction = onPaste)
     )
@@ -146,10 +150,10 @@ fun AgentActionBar(
                 ) {
                     item(key = "attach") {
                         AttachButton(
-                            mode = attachMode,
                             enabled = hasActiveSession,
-                            onClick = onAttachClick,
-                            onLongPress = onAttachToggleMode,
+                            onPickImage = onPickImage,
+                            onPickFile = onPickFile,
+                            onPasteImage = onPasteImage,
                             modifier = keyModifier
                         )
                     }
@@ -161,7 +165,6 @@ fun AgentActionBar(
                             enabled = hasActiveSession,
                             onAction = spec.onAction,
                             onLongPressAction = spec.onLongPressAction,
-                            holdHint = spec.holdHint,
                             emphasis = emphasisFor(spec, ctrlMode),
                             modifier = keyModifier
                         )
@@ -176,10 +179,10 @@ fun AgentActionBar(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AttachButton(
-                        mode = attachMode,
                         enabled = hasActiveSession,
-                        onClick = onAttachClick,
-                        onLongPress = onAttachToggleMode,
+                        onPickImage = onPickImage,
+                        onPickFile = onPickFile,
+                        onPasteImage = onPasteImage,
                         modifier = Modifier.weight(1f)
                     )
                     keys.forEach { spec ->
@@ -190,7 +193,6 @@ fun AgentActionBar(
                             enabled = hasActiveSession,
                             onAction = spec.onAction,
                             onLongPressAction = spec.onLongPressAction,
-                            holdHint = spec.holdHint,
                             emphasis = emphasisFor(spec, ctrlMode),
                             modifier = Modifier.weight(1f)
                         )

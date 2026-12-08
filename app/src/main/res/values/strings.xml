@@ -254,12 +254,13 @@
     <string name="action_ctrl">CTRL</string>
     <string name="action_ctrl_c">^C</string>
     <string name="action_slash">/</string>
-    <string name="hold_hint_left">L</string>
-    <string name="hold_hint_right">R</string>
     <string name="cd_new_session">Launch new agent session</string>
     <string name="cd_open_vault">Open key vault</string>
-    <string name="cd_attach_image">Attach image (long-press for file)</string>
-    <string name="cd_attach_file">Attach file (long-press for image)</string>
+    <string name="cd_attach_menu">Attach (image, document, clipboard image)</string>
+    <string name="attach_pick_image">Choose image</string>
+    <string name="attach_pick_file">Choose document</string>
+    <string name="attach_paste_image">Paste image from clipboard</string>
+    <string name="attach_no_clipboard_image">No image in clipboard</string>
     <string name="cd_arrow_up">Up arrow</string>
     <string name="cd_arrow_down">Down arrow</string>
     <string name="cd_arrow_left">Left arrow</string>
@@ -284,9 +285,6 @@
     <string name="glass_on">On</string>
     <string name="glass_reduced">Reduced</string>
     <string name="glass_off">Off</string>
-    <string name="vault_ime_section">IME composing (Telex)</string>
-    <string name="ime_telex_on">On</string>
-    <string name="ime_raw_off">Raw</string>
     <string name="vault_empty">No profiles</string>
     <string name="vault_add_profile">Add profile</string>
     <string name="vault_retry">Retry</string>

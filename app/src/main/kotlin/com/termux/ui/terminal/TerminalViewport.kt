@@ -1,9 +1,7 @@
 package com.termux.ui.terminal
 
-import android.content.Context
 import android.graphics.Typeface
 import android.util.TypedValue
-import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,7 +41,6 @@ class TerminalViewportHolder {
     var extraKeysView: ExtraKeysView? = null
     var attachedSessionId: String? = null
     var appliedFontPx: Int = -1
-    var appliedImeComposing: Boolean? = null
     var onTap: () -> Unit = {}
     val ctrlKeys = CtrlKeyController()
 
@@ -73,7 +70,6 @@ fun TerminalViewport(
     terminalSession: TerminalSession?,
     fontSizeSp: Int,
     onFontSizeChange: (Int) -> Unit,
-    imeComposingEnabled: Boolean = true,
     isSheetOpen: Boolean,
     banner: BannerState?,
     holder: TerminalViewportHolder,
@@ -93,7 +89,6 @@ fun TerminalViewport(
     val sheetOpenState by rememberUpdatedState(isSheetOpen)
     val fontSizeState by rememberUpdatedState(fontSizeSp)
     val onFontSizeChangeState by rememberUpdatedState(onFontSizeChange)
-    val imeComposingState by rememberUpdatedState(imeComposingEnabled)
     val clampedSp = fontSizeSp.coerceIn(GlassSettingsStore.MIN_FONT_SP, GlassSettingsStore.MAX_FONT_SP)
     val fontSizePx = remember(clampedSp, density) {
         TypedValue.applyDimension(
@@ -139,8 +134,7 @@ fun TerminalViewport(
                                 holder = holder,
                                 fontSizeSpProvider = { fontSizeState },
                                 onFontSizeChange = { onFontSizeChangeState(it) },
-                                isSelectedProvider = { !sheetOpenState },
-                                imeComposingProvider = { imeComposingState }
+                                isSelectedProvider = { !sheetOpenState }
                             )
                         )
                         setTextSize(fontSizePx)
@@ -160,7 +154,6 @@ fun TerminalViewport(
                         }
                         holder.view = this
                         holder.appliedFontPx = fontSizePx
-                        holder.appliedImeComposing = imeComposingState
                         onBindView(this)
                     }
                 },
@@ -168,11 +161,6 @@ fun TerminalViewport(
                     holder.view = view
                     holder.onTap = onTerminalTapped
                     onBindView(view)
-                    if (holder.appliedImeComposing != imeComposingState) {
-                        holder.appliedImeComposing = imeComposingState
-                        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-                        imm?.restartInput(view)
-                    }
                     if (holder.appliedFontPx != fontSizePx) {
                         view.setTextSize(fontSizePx)
                         holder.appliedFontPx = fontSizePx

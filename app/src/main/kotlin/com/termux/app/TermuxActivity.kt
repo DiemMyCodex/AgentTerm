@@ -15,6 +15,7 @@ import android.os.Bundle
 import android.os.IBinder
 import android.provider.DocumentsContract
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -25,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.termux.R
 import com.termux.shared.termux.TermuxConstants
 import com.termux.state.AttachKind
 import com.termux.state.GlassSettingsStore
@@ -113,7 +115,6 @@ class TermuxActivity : ComponentActivity() {
                     onQuickLaunchShell = viewModel::launchShellQuick,
                     onOpenVault = viewModel::openVault,
                     onSelectGlassMode = viewModel::setGlassMode,
-                    onToggleImeComposing = viewModel::setImeComposingEnabled,
                     onOpenPreview = viewModel::openPreview,
                     onDismissSheet = viewModel::dismissSheet,
                     onPickProjectFolder = { folderPickerLauncher.launch(null) },
@@ -122,8 +123,9 @@ class TermuxActivity : ComponentActivity() {
                     onGrantStorage = ::requestStorageAccess,
                     onCopyInstallCommand = ::copyInstallCommand,
                     onDismissBanner = viewModel::dismissBanner,
-                    onAttachClick = { launchAttachmentPicker(state.attachMode) },
-                    onAttachToggleMode = viewModel::toggleAttachMode,
+                    onPickImage = ::pickAttachmentImage,
+                    onPickFile = { filePickerLauncher.launch(arrayOf("*/*")) },
+                    onPasteImage = ::pasteImageFromClipboard,
                     onRetryAttachment = viewModel::retryAttachment,
                     onRemoveAttachment = viewModel::removeAttachment,
                     onSendEscape = { viewModel.sendRaw("\u001b") },
@@ -201,22 +203,30 @@ class TermuxActivity : ComponentActivity() {
         cm.setPrimaryClip(ClipData.newPlainText("install_command", command))
     }
 
-    private fun launchAttachmentPicker(mode: AttachKind) {
-        if (mode == AttachKind.Image) {
-            val canUsePhotoPicker = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ||
-                ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(this)
-            if (canUsePhotoPicker) {
-                photoPickerLauncher.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                )
-            } else {
-                imageFallbackLauncher.launch(arrayOf("image/*"))
-            }
-        } else {
-            filePickerLauncher.launch(
-                arrayOf("text/*", "application/pdf", "application/json", "application/octet-stream")
+    private fun pickAttachmentImage() {
+        val canUsePhotoPicker = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ||
+            ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(this)
+        if (canUsePhotoPicker) {
+            photoPickerLauncher.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
             )
+        } else {
+            imageFallbackLauncher.launch(arrayOf("image/*"))
         }
+    }
+
+    private fun pasteImageFromClipboard() {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val clip = cm?.primaryClip
+        val uri = clip?.let { data ->
+            (0 until data.itemCount).firstNotNullOfOrNull { index -> data.getItemAt(index).uri }
+        }
+        val mime = uri?.let { contentResolver.getType(it) }
+        if (uri == null || mime == null || !mime.startsWith("image/")) {
+            Toast.makeText(this, R.string.attach_no_clipboard_image, Toast.LENGTH_SHORT).show()
+            return
+        }
+        viewModel.attachUri(uri, AttachKind.Image)
     }
 
     private fun resolveTreePath(uri: Uri?): String? {

@@ -27,24 +27,22 @@ class GlassGuardTest {
 
         kotlinDir.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
-            .forEach { file ->
-                val text = file.readText()
-                val rel = file.relativeTo(kotlinDir).path
-                forbiddenComposeTokens.forEach { token ->
-                    if (text.contains(token)) {
-                        violations += "Forbidden glass token '$token' in $rel"
-                    }
-                }
-                if (file.name !in windowBlurAllowlist) {
-                    windowBlurTokens.forEach { token ->
-                        if (text.contains(token)) {
-                            violations += "Window blur token '$token' outside allowlist in $rel"
-                        }
-                    }
-                }
-            }
+            .forEach { file -> collectViolations(file, file.relativeTo(kotlinDir).path, violations) }
 
         assertTrue(violations.joinToString("\n"), violations.isEmpty())
+    }
+
+    private fun collectViolations(file: File, rel: String, violations: MutableList<String>) {
+        val text = file.readText()
+        forbiddenComposeTokens
+            .filter { text.contains(it) }
+            .forEach { violations += "Forbidden glass token '$it' in $rel" }
+
+        if (file.name !in windowBlurAllowlist) {
+            windowBlurTokens
+                .filter { text.contains(it) }
+                .forEach { violations += "Window blur token '$it' outside allowlist in $rel" }
+        }
     }
 
     private fun locateAppMainDir(): File {

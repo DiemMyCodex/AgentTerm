@@ -19,7 +19,7 @@ object Tokens {
     val handle = Color(0x33FFFFFF)
 
     val textPrimary = Color(0xFFECEEF2)
-    val textSecondary = Color(0xFFA3A9B8)
+    val textSecondary = Color(0xFFAEB4C2)
     val textTertiary = Color(0xFF868CA0)
 
     val accent = Color(0xFF6E9BFF)

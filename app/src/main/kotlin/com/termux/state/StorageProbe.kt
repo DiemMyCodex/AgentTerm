@@ -58,7 +58,7 @@ object StorageProbe {
                     "OPENCODE_VERSION=v1.19.6 OPENCODE_TERMUX_INSTALL_DIR=\"\$PREFIX/bin\" OPENCODE_TERMUX_NO_PATH=1 sh"
             ).joinToString(" && ")
             Agent.ClaudeCode -> "$mirror && $upgrade && apt install -y nodejs && npm install -g @anthropic-ai/claude-code"
-            Agent.Gemini -> "$mirror && $upgrade && apt install -y nodejs && npm install -g @google/gemini-cli"
+            Agent.Agy -> "$mirror && $upgrade && apt install -y curl && curl -fsSL https://antigravity.google/cli/install.sh | bash"
         }
     }
 }

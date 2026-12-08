@@ -39,7 +39,7 @@ class StorageProbeTest {
         assertTrue(openCodeCmd.contains("glibc-repo"))
         assertTrue(openCodeCmd.contains("OPENCODE_VERSION=v1.19.6"))
         assertTrue(StorageProbe.installCommand(Agent.ClaudeCode).isNotBlank())
-        assertTrue(StorageProbe.installCommand(Agent.Gemini).contains("@google/gemini-cli"))
+        assertTrue(StorageProbe.installCommand(Agent.Agy).contains("antigravity.google/cli/install.sh"))
     }
 
     @Test

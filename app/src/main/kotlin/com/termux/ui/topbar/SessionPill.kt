@@ -65,7 +65,7 @@ fun SessionPill(
     val agentLabel = when (session.agent) {
         Agent.OpenCode -> stringResource(R.string.agent_opencode)
         Agent.ClaudeCode -> stringResource(R.string.agent_claude_code)
-        Agent.Gemini -> stringResource(R.string.agent_gemini)
+        Agent.Agy -> stringResource(R.string.agent_agy)
     }
 
     val dotColor = when (session.pty) {

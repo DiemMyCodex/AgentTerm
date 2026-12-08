@@ -63,7 +63,7 @@ class AgentTerminalViewClient(
         TermuxAppSharedProperties.init(context).isBackKeyTheEscapeKey
 
     override fun shouldEnforceCharBasedInput(): Boolean =
-        TermuxAppSharedProperties.init(context).shouldEnforceCharBasedInput()
+        TermuxAppSharedProperties.init(context).isEnforcingCharBasedInput()
 
     override fun shouldUseImeComposing(): Boolean = imeComposingProvider()
     override fun shouldUseCtrlSpaceWorkaround(): Boolean = false

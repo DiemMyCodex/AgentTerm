@@ -55,7 +55,7 @@ object StorageProbe {
                 "apt update",
                 "apt install -y glibc",
                 "curl -fsSL https://raw.githubusercontent.com/rexroze/opencode-native-termux/main/install.sh | " +
-                    "OPENCODE_TERMUX_INSTALL_DIR=\"\$PREFIX/bin\" OPENCODE_TERMUX_NO_PATH=1 sh"
+                    "OPENCODE_VERSION=v1.19.6 OPENCODE_TERMUX_INSTALL_DIR=\"\$PREFIX/bin\" OPENCODE_TERMUX_NO_PATH=1 sh"
             ).joinToString(" && ")
             Agent.ClaudeCode -> "$mirror && $upgrade && apt install -y nodejs && npm install -g @anthropic-ai/claude-code"
             Agent.Agy -> "$mirror && $upgrade && apt install -y nodejs && npm install -g @google/antigravity-cli"

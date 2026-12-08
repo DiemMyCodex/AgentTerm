@@ -1,6 +1,7 @@
 package com.termux
 
 import com.termux.state.Agent
+import com.termux.state.PtySpawner
 import com.termux.state.StorageProbe
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -33,9 +34,19 @@ class StorageProbeTest {
 
     @Test
     fun providesInstallCommandsForAllAgents() {
-        assertTrue(StorageProbe.installCommand(Agent.OpenCode).contains("glibc-repo"))
+        val openCodeCmd = StorageProbe.installCommand(Agent.OpenCode)
+        assertTrue(openCodeCmd.contains("glibc-repo"))
+        assertTrue(openCodeCmd.contains("OPENCODE_VERSION=v1.19.6"))
         assertTrue(StorageProbe.installCommand(Agent.ClaudeCode).isNotBlank())
         assertTrue(StorageProbe.installCommand(Agent.Agy).isNotBlank())
+    }
+
+    @Test
+    fun launchScriptFallsBackToBashOnNonZeroExit() {
+        assertTrue(PtySpawner.buildLaunchScript("/tmp", "opencode", agentMissing = true) == "exec bash -l")
+        val script = PtySpawner.buildLaunchScript("/sdcard/work", "opencode", agentMissing = false)
+        assertTrue(script.contains("exec bash -l"))
+        assertTrue(script.contains("opencode"))
     }
 
     @Test

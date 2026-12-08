@@ -19,6 +19,13 @@ object PtySpawner {
         return if (found == null) StorageProbe.installCommand(agent) else null
     }
 
+    fun buildLaunchScript(workingDir: String, command: String, agentMissing: Boolean): String {
+        if (agentMissing) return "exec bash -l"
+        val qDir = PathEscape.shellQuote(workingDir)
+        return "cd $qDir && $command; st=\$?; " +
+            "[ \$st -eq 0 ] || { echo \"AgentTerm: $command exited (\$st) - dropping to bash\"; exec bash -l; }"
+    }
+
     fun spawn(
         service: TermuxService,
         id: String,
@@ -28,11 +35,7 @@ object PtySpawner {
         agentMissing: Boolean
     ): TermuxSession? {
         val bashPath = "${TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH}/bash"
-        val script = if (agentMissing) {
-            "exec bash -l"
-        } else {
-            "cd ${PathEscape.shellQuote(workingDir)} && exec ${agent.command}"
-        }
+        val script = buildLaunchScript(workingDir, agent.command, agentMissing)
         return service.createTermuxSessionWithEnv(
             bashPath,
             arrayOf("-lc", script),

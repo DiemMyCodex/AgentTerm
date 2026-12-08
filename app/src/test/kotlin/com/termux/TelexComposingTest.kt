@@ -73,4 +73,31 @@ class TelexComposingTest {
         assertEquals(4, cancelDiff.deleteCodePoints)
         assertEquals("", cancelDiff.appendText)
     }
+
+    @Test
+    fun telexChaofToneRewriteAndSuggestionCommitDoNotDuplicate() {
+        val tracker = TerminalComposingTracker()
+        val pty = StringBuilder()
+
+        fun applyUpdate(text: String) {
+            val diff = tracker.updateTo(text)
+            repeat(diff.deleteCodePoints) { if (pty.isNotEmpty()) pty.deleteCharAt(pty.length - 1) }
+            pty.append(diff.appendText)
+        }
+
+        applyUpdate("c")
+        applyUpdate("ch")
+        applyUpdate("cha")
+        applyUpdate("chao")
+        assertEquals("chao", pty.toString())
+
+        applyUpdate("ch\u00e0o")
+        assertEquals("ch\u00e0o", pty.toString())
+
+        val suggestionCommit = tracker.commit("ch\u00e0o")
+        assertEquals(0, suggestionCommit.deleteCodePoints)
+        assertEquals("", suggestionCommit.appendText)
+        assertEquals("", tracker.composingText)
+        assertEquals("ch\u00e0o", pty.toString())
+    }
 }

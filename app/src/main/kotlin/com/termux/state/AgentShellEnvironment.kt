@@ -29,6 +29,8 @@ class AgentShellEnvironment(
             resolveLdPreload(TermuxConstants.TERMUX_LIB_PREFIX_DIR_PATH)?.let { env["LD_PRELOAD"] = it }
         }
 
+        if (env["LANG"].isNullOrEmpty()) env["LANG"] = "C.UTF-8"
+        if (env["TERM"].isNullOrEmpty()) env["TERM"] = "xterm-256color"
         if (profile != null) {
             val normalizedBase = profile.baseUrl.trimEnd('/')
             env["OPENAI_API_KEY"] = profile.apiKey

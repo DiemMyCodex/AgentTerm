@@ -30,7 +30,10 @@ class GlassSettingsStore(private val context: Context) {
         prefs.edit().putInt(KEY_FONT_SIZE_SP, sp.coerceIn(MIN_FONT_SP, MAX_FONT_SP)).apply()
     }
 
-    fun loadImeComposingEnabled(): Boolean = prefs.getBoolean(KEY_IME_COMPOSING, true)
+    fun loadImeComposingEnabled(): Boolean {
+        if (prefs.contains(KEY_IME_COMPOSING)) return prefs.getBoolean(KEY_IME_COMPOSING, true)
+        return ImeComposingDefaults.shouldEnable(context)
+    }
 
     fun saveImeComposingEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_IME_COMPOSING, enabled).apply()

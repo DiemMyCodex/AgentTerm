@@ -33,7 +33,10 @@ import com.termux.R
 import com.termux.state.AttachKind
 import com.termux.ui.icons.Lucide
 import com.termux.ui.theme.HapticCompat
+import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
+import com.termux.ui.theme.chipRadius
+import com.termux.ui.theme.glassThinSurface
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -45,6 +48,7 @@ fun AttachButton(
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
+    val glass = LocalGlassTheme.current
     val stroke = Tokens.hairlineWidth(density)
     val view = LocalView.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -54,7 +58,7 @@ fun AttachButton(
     val description = stringResource(
         if (mode == AttachKind.Image) R.string.cd_attach_image else R.string.cd_attach_file
     )
-    val shape = RoundedCornerShape(Tokens.radiusChip)
+    val shape = RoundedCornerShape(glass.chipRadius())
 
     Box(
         modifier = modifier
@@ -89,9 +93,7 @@ fun AttachButton(
                     scaleX = scale
                     scaleY = scale
                 }
-                .clip(shape)
-                .background(if (isPressed && enabled) Tokens.pressed else Tokens.elevated)
-                .border(width = stroke, color = Tokens.hairline, shape = shape),
+                .glassThinSurface(glass = glass, shape = shape, solidStroke = stroke, pressed = isPressed && enabled),
             contentAlignment = Alignment.Center
         ) {
             Icon(

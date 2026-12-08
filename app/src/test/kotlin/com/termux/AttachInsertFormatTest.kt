@@ -13,6 +13,7 @@ class AttachInsertFormatTest {
         assertEquals("$samplePath ", AttachInsertFormat.format(Agent.OpenCode, samplePath, AttachInsertFormat.Mode.RawPath))
         assertEquals("$samplePath ", AttachInsertFormat.format(Agent.ClaudeCode, samplePath, AttachInsertFormat.Mode.RawPath))
         assertEquals("$samplePath ", AttachInsertFormat.format(Agent.Agy, samplePath, AttachInsertFormat.Mode.RawPath))
+        assertEquals("$samplePath ", AttachInsertFormat.format(Agent.Shell, samplePath, AttachInsertFormat.Mode.RawPath))
     }
 
     @Test
@@ -20,5 +21,6 @@ class AttachInsertFormatTest {
         assertEquals("@$samplePath ", AttachInsertFormat.format(Agent.OpenCode, samplePath, AttachInsertFormat.Mode.AgentAware))
         assertEquals("$samplePath ", AttachInsertFormat.format(Agent.ClaudeCode, samplePath, AttachInsertFormat.Mode.AgentAware))
         assertEquals("$samplePath ", AttachInsertFormat.format(Agent.Agy, samplePath, AttachInsertFormat.Mode.AgentAware))
+        assertEquals("$samplePath ", AttachInsertFormat.format(Agent.Shell, samplePath, AttachInsertFormat.Mode.AgentAware))
     }
 }

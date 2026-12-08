@@ -57,7 +57,12 @@ import com.termux.state.AttachmentUi
 import com.termux.ui.icons.Lucide
 import com.termux.ui.sheets.isAnimatorEnabled
 import com.termux.ui.theme.AgentTypography
+import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
+import com.termux.ui.theme.chipRadius
+import com.termux.ui.theme.chromeFill
+import com.termux.ui.theme.thinFill
+import com.termux.ui.theme.topHighlight
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -70,11 +75,12 @@ fun AttachmentChipRow(
     onRemove: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val glass = LocalGlassTheme.current
     LazyRow(
         modifier = modifier
             .fillMaxWidth()
             .height(Tokens.attachmentRowHeight)
-            .background(Tokens.surface),
+            .background(glass.chromeFill()),
         contentPadding = PaddingValues(horizontal = Tokens.screenHorizontal),
         horizontalArrangement = Arrangement.spacedBy(Tokens.space8),
         verticalAlignment = Alignment.CenterVertically
@@ -98,6 +104,7 @@ private fun AttachmentChip(
     onRemove: () -> Unit
 ) {
     val context = LocalContext.current
+    val glass = LocalGlassTheme.current
     val stroke = Tokens.hairlineWidth(LocalDensity.current)
     val animate = remember(context) { isAnimatorEnabled(context) }
     val scope = rememberCoroutineScope()
@@ -112,8 +119,13 @@ private fun AttachmentChip(
         }
     }
 
-    val shape = RoundedCornerShape(Tokens.radiusChip)
-    val borderColor = if (item is AttachmentUi.Failed) Tokens.statusDeadBorder else Tokens.hairline
+    val shape = RoundedCornerShape(glass.chipRadius())
+    val borderColor = when {
+        item is AttachmentUi.Failed -> Tokens.statusDeadBorder
+        glass.isGlass -> Tokens.glassThinRim
+        else -> Tokens.hairline
+    }
+    val borderWidth = if (glass.isGlass) 1.dp else stroke
     val removeDesc = stringResource(R.string.cd_remove_attachment)
 
     Column(
@@ -126,8 +138,9 @@ private fun AttachmentChip(
                 scaleY = scale
             }
             .clip(shape)
-            .background(Tokens.elevated)
-            .border(width = stroke, color = borderColor, shape = shape)
+            .background(glass.thinFill())
+            .border(width = borderWidth, color = borderColor, shape = shape)
+            .let { if (glass.isGlass) it.topHighlight(Tokens.glassThinHighlight) else it }
     ) {
         Row(
             modifier = Modifier

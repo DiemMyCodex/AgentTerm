@@ -32,6 +32,27 @@ object Tokens {
 
     val scrim = Color(0x7A000000)
 
+    val backdropBase = Color(0xFF070B14)
+    val backdropBlobBlue = Color(0x592F5BFF)
+    val backdropBlobCyan = Color(0x334CC3FF)
+    val backdropBlobViolet = Color(0x2E6B4DFF)
+
+    val glassThinFill = Color(0x12FFFFFF)
+    val glassThinRim = Color(0x24FFFFFF)
+    val glassThinHighlight = Color(0x38FFFFFF)
+
+    val glassRegularFill = Color(0x9E10141F)
+    val glassRegularRim = Color(0x1FFFFFFF)
+
+    val glassThickFillBlur = Color(0xB80E121C)
+    val glassThickFillFallback = Color(0xF00E121C)
+    val glassThickRim = Color(0x29FFFFFF)
+    val glassThickHighlight = Color(0x3DFFFFFF)
+
+    val glassPressedOverlay = Color(0x0FFFFFFF)
+    val glassLaunchFill = Color(0xEB6E9BFF)
+    val glassViewport = Color(0xCC0A0B0E)
+
     const val DISABLED_ALPHA = 0.40f
     const val PRESS_SCALE = 0.97f
 
@@ -58,6 +79,11 @@ object Tokens {
     val radiusButton = 12.dp
     val radiusPill = 16.dp
     val radiusSheetTop = 20.dp
+
+    val radiusGlassChip = 12.dp
+    val radiusGlassCard = 18.dp
+    val radiusGlassPill = 999.dp
+    val radiusGlassSheetTop = 28.dp
 
     val iconSize = 20.dp
     val sheetHandleWidth = 36.dp

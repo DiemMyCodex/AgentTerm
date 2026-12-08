@@ -239,6 +239,7 @@
     <string name="agent_opencode">OpenCode</string>
     <string name="agent_claude_code">Claude Code</string>
     <string name="agent_agy">Agy</string>
+    <string name="agent_shell">Terminal</string>
     <string name="starting_agent">Starting %1$s</string>
     <string name="empty_title">No active session</string>
     <string name="empty_subtitle">Start an AI coding agent in a native terminal.</string>
@@ -273,6 +274,10 @@
     <string name="launcher_launch">Launch</string>
     <string name="launcher_pick_folder">Choose folder</string>
     <string name="vault_title">Env &amp; Key Vault</string>
+    <string name="vault_glass_section">Glass theme</string>
+    <string name="glass_on">On</string>
+    <string name="glass_reduced">Reduced</string>
+    <string name="glass_off">Off</string>
     <string name="vault_empty">No profiles</string>
     <string name="vault_add_profile">Add profile</string>
     <string name="vault_retry">Retry</string>

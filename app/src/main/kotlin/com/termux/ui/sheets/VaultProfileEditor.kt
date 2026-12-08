@@ -1,6 +1,5 @@
 package com.termux.ui.sheets
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -31,7 +30,10 @@ import com.termux.R
 import com.termux.state.VaultProfileUi
 import com.termux.ui.icons.Lucide
 import com.termux.ui.theme.AgentTypography
+import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
+import com.termux.ui.theme.chipRadius
+import com.termux.ui.theme.glassThinSurface
 
 @Composable
 fun VaultProfileEditor(
@@ -40,17 +42,21 @@ fun VaultProfileEditor(
     onDelete: (() -> Unit)?,
     onCancel: () -> Unit
 ) {
+    val glass = LocalGlassTheme.current
+    val stroke = Tokens.hairlineWidth(LocalDensity.current)
+    val btnShape = RoundedCornerShape(glass.chipRadius())
     var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
     var baseUrl by remember(initial) { mutableStateOf(initial?.baseUrl ?: "https://api.openai.com") }
     var apiKey by remember(initial) { mutableStateOf(initial?.apiKey ?: "") }
 
+    val containerColor = if (glass.isGlass) Tokens.glassThinFill else Tokens.elevated
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = Tokens.elevated,
-        unfocusedContainerColor = Tokens.elevated,
+        focusedContainerColor = containerColor,
+        unfocusedContainerColor = containerColor,
         focusedTextColor = Tokens.textPrimary,
         unfocusedTextColor = Tokens.textPrimary,
         focusedBorderColor = Tokens.accent,
-        unfocusedBorderColor = Tokens.hairline
+        unfocusedBorderColor = if (glass.isGlass) Tokens.glassThinRim else Tokens.hairline
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(Tokens.space8)) {
@@ -92,8 +98,7 @@ fun VaultProfileEditor(
             Box(
                 modifier = Modifier
                     .height(Tokens.touchTargetMin)
-                    .clip(RoundedCornerShape(Tokens.radiusButton))
-                    .background(Tokens.elevated)
+                    .glassThinSurface(glass = glass, shape = btnShape, solidStroke = stroke)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -113,8 +118,7 @@ fun VaultProfileEditor(
                 Box(
                     modifier = Modifier
                         .size(Tokens.touchTargetMin)
-                        .clip(RoundedCornerShape(Tokens.radiusButton))
-                        .background(Tokens.elevated)
+                        .glassThinSurface(glass = glass, shape = btnShape, solidStroke = stroke)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,

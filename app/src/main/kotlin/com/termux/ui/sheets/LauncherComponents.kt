@@ -42,20 +42,24 @@ import com.termux.state.Agent
 import com.termux.state.VaultProfileUi
 import com.termux.ui.icons.Lucide
 import com.termux.ui.theme.AgentTypography
+import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
+import com.termux.ui.theme.cardRadius
+import com.termux.ui.theme.chipRadius
+import com.termux.ui.theme.glassThinSurface
 
 @Composable
 fun AgentOptionRow(agent: Agent, selected: Boolean, stroke: Dp, onClick: () -> Unit) {
     val context = LocalContext.current
+    val glass = LocalGlassTheme.current
     val animate = remember(context) { isAnimatorEnabled(context) }
-    val shape = RoundedCornerShape(Tokens.radiusChip)
+    val shape = RoundedCornerShape(glass.cardRadius())
     val title = when (agent) {
         Agent.OpenCode -> stringResource(R.string.agent_opencode)
         Agent.ClaudeCode -> stringResource(R.string.agent_claude_code)
         Agent.Agy -> stringResource(R.string.agent_agy)
+        Agent.Shell -> stringResource(R.string.agent_shell)
     }
-    val borderWidth = if (selected) 1.dp else stroke
-    val borderColor = if (selected) Tokens.accent else Tokens.hairline
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -72,9 +76,7 @@ fun AgentOptionRow(agent: Agent, selected: Boolean, stroke: Dp, onClick: () -> U
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(shape)
-            .background(Tokens.elevated)
-            .border(width = borderWidth, color = borderColor, shape = shape)
+            .glassThinSurface(glass = glass, shape = shape, solidStroke = stroke, pressed = pressed, selected = selected)
             .clickable(interactionSource = source, indication = null, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = Tokens.space12),
         verticalAlignment = Alignment.CenterVertically
@@ -110,8 +112,9 @@ fun PickerRow(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
+    val glass = LocalGlassTheme.current
     val animate = remember(context) { isAnimatorEnabled(context) }
-    val shape = RoundedCornerShape(Tokens.radiusChip)
+    val shape = RoundedCornerShape(glass.chipRadius())
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -128,9 +131,7 @@ fun PickerRow(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(shape)
-            .background(Tokens.elevated)
-            .border(width = stroke, color = Tokens.hairline, shape = shape)
+            .glassThinSurface(glass = glass, shape = shape, solidStroke = stroke, pressed = pressed)
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
             .padding(horizontal = Tokens.space12),
         verticalAlignment = Alignment.CenterVertically
@@ -174,7 +175,8 @@ fun InlineProfileList(
         }
     }
 
-    val shape = RoundedCornerShape(Tokens.radiusChip)
+    val glass = LocalGlassTheme.current
+    val shape = RoundedCornerShape(glass.chipRadius())
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -182,9 +184,7 @@ fun InlineProfileList(
                 alpha = progress.value
                 translationY = (1f - progress.value) * offsetPx
             }
-            .clip(shape)
-            .background(Tokens.elevated)
-            .border(width = stroke, color = Tokens.hairline, shape = shape)
+            .glassThinSurface(glass = glass, shape = shape, solidStroke = stroke)
     ) {
         ProfileInlineRow(label = noneLabel, selected = selectedId == null) { onSelect(null) }
         profiles.forEach { profile ->

@@ -36,6 +36,7 @@ import com.termux.ui.theme.Tokens
 fun LauncherSheet(
     recentProjects: List<String>,
     defaultProject: String,
+    homePath: String = "",
     profiles: List<VaultProfileUi>,
     onPickProjectFolder: () -> Unit,
     onLaunch: (agent: Agent, projectPath: String, profile: VaultProfileUi?) -> Unit,
@@ -43,6 +44,7 @@ fun LauncherSheet(
 ) {
     val stroke = Tokens.hairlineWidth(LocalDensity.current)
     var selectedAgent by remember { mutableStateOf(Agent.OpenCode) }
+    var customProjectPicked by remember { mutableStateOf(false) }
     var selectedProject by remember(defaultProject) { mutableStateOf(defaultProject) }
     var selectedProfile by remember(profiles) { mutableStateOf(profiles.firstOrNull()) }
     var expandProfiles by remember { mutableStateOf(false) }
@@ -68,7 +70,16 @@ fun LauncherSheet(
                         agent = agent,
                         selected = selectedAgent == agent,
                         stroke = stroke,
-                        onClick = { selectedAgent = agent }
+                        onClick = {
+                            selectedAgent = agent
+                            if (!customProjectPicked) {
+                                selectedProject = if (agent == Agent.Shell && homePath.isNotEmpty()) {
+                                    homePath
+                                } else {
+                                    defaultProject
+                                }
+                            }
+                        }
                     )
                 }
             }
@@ -83,7 +94,10 @@ fun LauncherSheet(
                 textStyle = AgentTypography.mono,
                 stroke = stroke,
                 trailingDescription = stringResource(R.string.launcher_pick_folder),
-                onClick = onPickProjectFolder
+                onClick = {
+                    customProjectPicked = true
+                    onPickProjectFolder()
+                }
             )
 
             if (recentProjects.isNotEmpty()) {
@@ -92,7 +106,10 @@ fun LauncherSheet(
                         RecentProjectRow(
                             path = path,
                             selected = selectedProject == path,
-                            onClick = { selectedProject = path }
+                            onClick = {
+                                customProjectPicked = true
+                                selectedProject = path
+                            }
                         )
                     }
                 }

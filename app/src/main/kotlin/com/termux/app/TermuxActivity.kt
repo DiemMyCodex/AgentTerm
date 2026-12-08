@@ -1,11 +1,13 @@
 package com.termux.app
 
 import android.Manifest
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.ServiceConnection
 import android.net.Uri
 import android.os.Build
@@ -21,8 +23,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.termux.shared.termux.TermuxConstants
 import com.termux.state.AttachKind
+import com.termux.state.GlassSettingsStore
 import com.termux.state.SessionViewModel
 import com.termux.ui.AgentTermScreen
 import com.termux.ui.terminal.ImeInsets
@@ -32,6 +37,13 @@ class TermuxActivity : ComponentActivity() {
 
     private val viewModel: SessionViewModel by viewModels()
     private var serviceBound = false
+    private var reloadReceiverRegistered = false
+
+    private val reloadReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            viewModel.bumpExtraKeysReload()
+        }
+    }
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -49,6 +61,7 @@ class TermuxActivity : ComponentActivity() {
     ) { result ->
         val granted = result[Manifest.permission.WRITE_EXTERNAL_STORAGE] == true &&
             result[Manifest.permission.READ_EXTERNAL_STORAGE] == true
+        if (granted) TermuxInstaller.setupStorageSymlinks(this)
         viewModel.onStoragePermissionUpdated()
         if (!granted && !ActivityCompat.shouldShowRequestPermissionRationale(
                 this,
@@ -89,13 +102,16 @@ class TermuxActivity : ComponentActivity() {
                 AgentTermScreen(
                     state = state,
                     terminalSession = viewModel.terminalSessionFor(state.activeId),
-                    fontSizeSp = 13,
+                    fontSizeSp = state.fontSizeSp,
+                    onFontSizeChange = viewModel::setFontSizeSp,
                     onBindView = viewModel::bindTerminalView,
                     onUnbindView = viewModel::unbindTerminalView,
                     onSelectSession = viewModel::selectSession,
                     onCloseSession = viewModel::closeSession,
                     onOpenLauncher = viewModel::openLauncher,
+                    onQuickLaunchShell = viewModel::launchShellQuick,
                     onOpenVault = viewModel::openVault,
+                    onSelectGlassMode = viewModel::setGlassMode,
                     onOpenPreview = viewModel::openPreview,
                     onDismissSheet = viewModel::dismissSheet,
                     onPickProjectFolder = { folderPickerLauncher.launch(null) },
@@ -133,10 +149,24 @@ class TermuxActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (!reloadReceiverRegistered) {
+            ContextCompat.registerReceiver(
+                this,
+                reloadReceiver,
+                IntentFilter(TermuxConstants.TERMUX_APP.TERMUX_ACTIVITY.ACTION_RELOAD_STYLE),
+                ContextCompat.RECEIVER_EXPORTED
+            )
+            reloadReceiverRegistered = true
+        }
+        viewModel.refreshPowerSave(GlassSettingsStore.isPowerSave(this))
         viewModel.onStoragePermissionUpdated()
     }
 
     override fun onDestroy() {
+        if (reloadReceiverRegistered) {
+            unregisterReceiver(reloadReceiver)
+            reloadReceiverRegistered = false
+        }
         if (serviceBound) {
             unbindService(serviceConnection)
             serviceBound = false

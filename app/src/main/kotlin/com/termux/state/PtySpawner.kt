@@ -11,6 +11,7 @@ import com.termux.ui.attach.PathEscape
 
 object PtySpawner {
     fun missingInstallCommand(homePath: String, agent: Agent): String? {
+        if (agent == Agent.Shell) return null
         val found = StorageProbe.findAgentBinary(
             TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH,
             homePath,
@@ -19,9 +20,10 @@ object PtySpawner {
         return if (found == null) StorageProbe.installCommand(agent) else null
     }
 
-    fun buildLaunchScript(workingDir: String, command: String, agentMissing: Boolean): String {
-        if (agentMissing) return "exec bash -l"
+    fun buildLaunchScript(workingDir: String, command: String, agentMissing: Boolean, isShell: Boolean = false): String {
         val qDir = PathEscape.shellQuote(workingDir)
+        if (isShell) return "cd $qDir && exec bash -l"
+        if (agentMissing) return "exec bash -l"
         return "cd $qDir && $command; st=\$?; " +
             "[ \$st -eq 0 ] || { echo \"AgentTerm: $command exited (\$st) - dropping to bash\"; exec bash -l; }"
     }
@@ -35,7 +37,7 @@ object PtySpawner {
         agentMissing: Boolean
     ): TermuxSession? {
         val bashPath = "${TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH}/bash"
-        val script = buildLaunchScript(workingDir, agent.command, agentMissing)
+        val script = buildLaunchScript(workingDir, agent.command, agentMissing, isShell = agent == Agent.Shell)
         return service.createTermuxSessionWithEnv(
             bashPath,
             arrayOf("-lc", script),

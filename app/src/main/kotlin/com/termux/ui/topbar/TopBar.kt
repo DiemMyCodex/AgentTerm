@@ -1,7 +1,9 @@
 package com.termux.ui.topbar
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -33,7 +36,11 @@ import com.termux.R
 import com.termux.state.SessionUi
 import com.termux.ui.icons.Lucide
 import com.termux.ui.theme.AgentTypography
+import com.termux.ui.theme.HapticCompat
+import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
+import com.termux.ui.theme.chromeBorder
+import com.termux.ui.theme.chromeFill
 
 @Composable
 fun TopBar(
@@ -44,9 +51,12 @@ fun TopBar(
     onCloseSession: (String) -> Unit,
     onOpenLauncher: () -> Unit,
     onOpenVault: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onQuickLaunchShell: () -> Unit = {}
 ) {
     val density = LocalDensity.current
+    val glass = LocalGlassTheme.current
+    val view = LocalView.current
     val stroke = Tokens.hairlineWidth(density)
     val newSessionDesc = stringResource(R.string.cd_new_session)
     val vaultDesc = stringResource(R.string.cd_open_vault)
@@ -54,7 +64,7 @@ fun TopBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Tokens.surface)
+            .background(glass.chromeFill())
             .statusBarsPadding()
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -100,7 +110,11 @@ fun TopBar(
                 TopBarIconButton(
                     icon = Lucide.Plus,
                     description = newSessionDesc,
-                    onClick = onOpenLauncher
+                    onClick = onOpenLauncher,
+                    onLongClick = {
+                        HapticCompat.confirm(view)
+                        onQuickLaunchShell()
+                    }
                 )
             }
         }
@@ -108,28 +122,42 @@ fun TopBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(stroke)
-                .background(Tokens.hairline)
+                .height(if (glass.isGlass) 1.dp else stroke)
+                .background(glass.chromeBorder())
         )
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TopBarIconButton(
     icon: ImageVector,
     description: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val clickMod = if (onLongClick != null) {
+        Modifier.combinedClickable(
+            interactionSource = interaction,
+            indication = null,
+            role = Role.Button,
+            onClick = onClick,
+            onLongClick = onLongClick
+        )
+    } else {
+        Modifier.clickable(
+            interactionSource = interaction,
+            indication = null,
+            role = Role.Button,
+            onClick = onClick
+        )
+    }
     Box(
         modifier = Modifier
             .size(Tokens.touchTargetMin)
             .semantics { contentDescription = description }
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Button,
-                onClick = onClick
-            ),
+            .then(clickMod),
         contentAlignment = Alignment.Center
     ) {
         Icon(

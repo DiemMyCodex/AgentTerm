@@ -34,7 +34,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.termux.ui.theme.AgentTypography
 import com.termux.ui.theme.HapticCompat
+import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
+import com.termux.ui.theme.chipRadius
+import com.termux.ui.theme.glassThinSurface
 
 @Composable
 fun ExtraKey(
@@ -47,13 +50,14 @@ fun ExtraKey(
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
+    val glass = LocalGlassTheme.current
     val stroke = Tokens.hairlineWidth(density)
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val repeater = remember(scope) { KeyRepeatController(scope) }
     var isPressed by remember { mutableStateOf(false) }
 
-    val shape = RoundedCornerShape(Tokens.radiusChip)
+    val shape = RoundedCornerShape(glass.chipRadius())
 
     Box(
         modifier = modifier
@@ -96,9 +100,7 @@ fun ExtraKey(
                     scaleX = scale
                     scaleY = scale
                 }
-                .clip(shape)
-                .background(if (isPressed) Tokens.pressed else Tokens.elevated)
-                .border(width = stroke, color = Tokens.hairline, shape = shape),
+                .glassThinSurface(glass = glass, shape = shape, solidStroke = stroke, pressed = isPressed),
             contentAlignment = Alignment.Center
         ) {
             if (icon != null) {

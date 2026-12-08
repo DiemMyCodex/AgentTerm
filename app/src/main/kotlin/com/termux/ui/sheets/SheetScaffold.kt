@@ -51,8 +51,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.termux.state.GlassMode
 import com.termux.ui.theme.AgentTypography
+import com.termux.ui.theme.GlassWindowBlur
+import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
+import com.termux.ui.theme.chipRadius
+import com.termux.ui.theme.glassThickSurface
+import com.termux.ui.theme.launchFill
+import com.termux.ui.theme.sheetTopRadius
+import com.termux.ui.theme.topHighlight
 import kotlinx.coroutines.launch
 
 val AppleEaseOut = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
@@ -70,9 +78,16 @@ fun SheetScaffold(
     content: @Composable ColumnScope.(requestDismiss: () -> Unit) -> Unit
 ) {
     val context = LocalContext.current
+    val glass = LocalGlassTheme.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val animate = remember(context) { isAnimatorEnabled(context) }
+
+    DisposableEffect(context, glass.effectiveMode) {
+        val activity = context as? Activity
+        GlassWindowBlur.applySheetBlur(activity, enabled = glass.effectiveMode == GlassMode.On)
+        onDispose { GlassWindowBlur.applySheetBlur(activity, enabled = false) }
+    }
 
     if (secureWindow) {
         DisposableEffect(context) {
@@ -107,7 +122,8 @@ fun SheetScaffold(
         val maxSheetHeight = maxHeight * 0.85f
         val fallbackOffsetPx = with(density) { 420.dp.toPx() }
         val stroke = Tokens.hairlineWidth(density)
-        val sheetShape = RoundedCornerShape(topStart = Tokens.radiusSheetTop, topEnd = Tokens.radiusSheetTop)
+        val topRadius = glass.sheetTopRadius()
+        val sheetShape = RoundedCornerShape(topStart = topRadius, topEnd = topRadius)
 
         Box(
             modifier = Modifier
@@ -139,9 +155,7 @@ fun SheetScaffold(
                     translationY = (1f - progress.value) * travelPx + dragOffsetPx.value
                     alpha = (0.90f + 0.10f * progress.value).coerceIn(0f, 1f)
                 }
-                .clip(sheetShape)
-                .background(Tokens.surface)
-                .border(width = stroke, color = Tokens.hairlineSheet, shape = sheetShape)
+                .glassThickSurface(glass = glass, shape = sheetShape, solidStroke = stroke)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
                 .pointerInput(animate) {
                     detectVerticalDragGestures(
@@ -203,6 +217,7 @@ fun SheetPrimaryButton(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val glass = LocalGlassTheme.current
     val animate = remember(context) { isAnimatorEnabled(context) }
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -212,6 +227,12 @@ fun SheetPrimaryButton(
         label = "sheetButtonScale"
     )
     val labelSpec = if (animate) tween<Float>(120, easing = AppleEaseOut) else snap()
+    val btnShape = RoundedCornerShape(glass.chipRadius())
+    val btnBg = when {
+        enabled -> glass.launchFill()
+        glass.isGlass -> Tokens.glassThinFill
+        else -> Tokens.elevated
+    }
 
     Box(
         modifier = modifier
@@ -221,8 +242,9 @@ fun SheetPrimaryButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(Tokens.radiusButton))
-            .background(if (enabled) Tokens.accent else Tokens.elevated)
+            .clip(btnShape)
+            .background(btnBg)
+            .let { if (enabled && glass.isGlass) it.topHighlight(Tokens.glassThinHighlight) else it }
             .clickable(
                 enabled = enabled && !isLoading,
                 interactionSource = interactionSource,

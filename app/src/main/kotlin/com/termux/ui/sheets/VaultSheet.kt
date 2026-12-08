@@ -7,8 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,20 +26,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.termux.R
+import com.termux.state.GlassMode
 import com.termux.state.VaultProfileUi
 import com.termux.state.VaultScreenState
 import com.termux.state.VaultTestStatus
 import com.termux.ui.icons.Lucide
 import com.termux.ui.theme.AgentTypography
+import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
+import com.termux.ui.theme.cardRadius
+import com.termux.ui.theme.chipRadius
+import com.termux.ui.theme.glassThinSurface
 
 @Composable
 fun VaultSheet(
     state: VaultScreenState,
+    glassMode: GlassMode,
+    onSelectGlassMode: (GlassMode) -> Unit,
     onRetryLoad: () -> Unit,
     onTestProfile: (VaultProfileUi) -> Unit,
     onSaveProfile: (id: String?, name: String, baseUrl: String, apiKey: String) -> Unit,
@@ -130,20 +141,71 @@ fun VaultSheet(
                     }
                 }
             }
+
+            if (!isCreating && editingProfile == null) {
+                Spacer(modifier = Modifier.height(Tokens.space4))
+                GlassModeSelector(selected = glassMode, onSelect = onSelectGlassMode)
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlassModeSelector(selected: GlassMode, onSelect: (GlassMode) -> Unit) {
+    val glass = LocalGlassTheme.current
+    val stroke = Tokens.hairlineWidth(LocalDensity.current)
+    val chipShape = RoundedCornerShape(glass.chipRadius())
+    Column(verticalArrangement = Arrangement.spacedBy(Tokens.space8)) {
+        Text(
+            text = stringResource(R.string.vault_glass_section),
+            style = AgentTypography.caption,
+            color = Tokens.textTertiary
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.space8)) {
+            GlassMode.entries.forEach { mode ->
+                val label = when (mode) {
+                    GlassMode.On -> stringResource(R.string.glass_on)
+                    GlassMode.Reduced -> stringResource(R.string.glass_reduced)
+                    GlassMode.Off -> stringResource(R.string.glass_off)
+                }
+                val isSelected = selected == mode
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = Tokens.actionKeyMin)
+                        .glassThinSurface(glass = glass, shape = chipShape, solidStroke = stroke, selected = isSelected)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.RadioButton,
+                            onClick = { onSelect(mode) }
+                        )
+                        .padding(horizontal = Tokens.space8),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        style = AgentTypography.label,
+                        color = if (isSelected) Tokens.textPrimary else Tokens.textSecondary
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun StaticSkeletonList() {
+    val glass = LocalGlassTheme.current
+    val stroke = Tokens.hairlineWidth(LocalDensity.current)
+    val cardShape = RoundedCornerShape(glass.cardRadius())
     Column(verticalArrangement = Arrangement.spacedBy(Tokens.space8)) {
         repeat(2) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(72.dp)
-                    .clip(RoundedCornerShape(Tokens.radiusChip))
-                    .background(Tokens.elevated)
+                    .glassThinSurface(glass = glass, shape = cardShape, solidStroke = stroke)
             )
         }
     }

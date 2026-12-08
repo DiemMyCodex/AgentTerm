@@ -5,7 +5,8 @@ import androidx.compose.runtime.Immutable
 enum class Agent(val command: String, val labelResName: String) {
     OpenCode("opencode", "agent_opencode"),
     ClaudeCode("claude", "agent_claude_code"),
-    Agy("agy", "agent_agy")
+    Agy("agy", "agent_agy"),
+    Shell("bash", "agent_shell")
 }
 
 sealed interface PtyState {
@@ -106,12 +107,20 @@ data class AppUiState(
     val banner: BannerState? = null,
     val attachMode: AttachKind = AttachKind.Image,
     val recentProjects: List<String> = emptyList(),
+    val homePath: String = "",
+    val glassMode: GlassMode = GlassMode.On,
+    val isPowerSave: Boolean = false,
+    val fontSizeSp: Int = GlassSettingsStore.DEFAULT_FONT_SP,
+    val extraKeysReloadTick: Int = 0,
     val metricsText: String? = null,
     val vault: VaultScreenState = VaultScreenState(),
     val hapticEvent: HapticEvent? = null
 ) {
     val activeSession: SessionUi?
         get() = sessions.firstOrNull { it.id == activeId }
+
+    val effectiveGlassMode: GlassMode
+        get() = GlassSettingsStore.resolveEffectiveMode(glassMode, isPowerSave)
 }
 
 @Immutable

@@ -42,7 +42,10 @@ import com.termux.state.PtyState
 import com.termux.ui.icons.Lucide
 import com.termux.ui.sheets.isAnimatorEnabled
 import com.termux.ui.theme.AgentTypography
+import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
+import com.termux.ui.theme.chromeBorder
+import com.termux.ui.theme.chromeFill
 import kotlinx.coroutines.delay
 
 @Composable
@@ -104,6 +107,7 @@ fun ActionStatusBanner(
                 Agent.OpenCode -> stringResource(R.string.agent_opencode)
                 Agent.ClaudeCode -> stringResource(R.string.agent_claude_code)
                 Agent.Agy -> stringResource(R.string.agent_agy)
+                Agent.Shell -> stringResource(R.string.agent_shell)
             }
             BannerContainer(
                 dotColor = Tokens.statusDead,
@@ -131,6 +135,7 @@ private fun BannerContainer(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val glass = LocalGlassTheme.current
     val density = LocalDensity.current
     val stroke = Tokens.hairlineWidth(density)
     val animate = remember(context) { isAnimatorEnabled(context) }
@@ -154,8 +159,8 @@ private fun BannerContainer(
                 alpha = progress.value
                 translationY = (1f - progress.value) * offsetPx
             }
-            .background(Tokens.elevated)
-            .border(width = stroke, color = Tokens.hairline)
+            .background(if (glass.isGlass) glass.chromeFill() else Tokens.elevated)
+            .border(width = if (glass.isGlass) 1.dp else stroke, color = glass.chromeBorder())
             .padding(start = Tokens.screenHorizontal, end = Tokens.space4),
         verticalAlignment = Alignment.CenterVertically
     ) {

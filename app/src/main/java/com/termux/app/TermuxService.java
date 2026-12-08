@@ -630,12 +630,23 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         return newTermuxSession;
     }
 
-    /** Remove a TermuxSession. */
+    /** Remove a TermuxSession and terminate its running process if still active. */
     public synchronized int removeTermuxSession(TerminalSession sessionToRemove) {
         int index = getIndexOfSession(sessionToRemove);
 
-        if (index >= 0)
-            mShellManager.mTermuxSessions.get(index).finish();
+        if (index >= 0) {
+            TermuxSession session = mShellManager.mTermuxSessions.get(index);
+            if (session.getTerminalSession().isRunning()) {
+                session.killIfExecuting(this, false);
+            } else {
+                session.finish();
+            }
+            mShellManager.mTermuxSessions.remove(session);
+            if (mSessionEventsListener != null) {
+                mSessionEventsListener.onSessionListChanged();
+            }
+            updateNotification();
+        }
 
         return index;
     }

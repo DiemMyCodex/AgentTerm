@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -45,7 +46,10 @@ import com.termux.state.SessionUi
 import com.termux.ui.sheets.isAnimatorEnabled
 import com.termux.ui.theme.AgentTypography
 import com.termux.ui.theme.HapticCompat
+import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
+import com.termux.ui.theme.pillRadius
+import com.termux.ui.theme.topHighlight
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -57,6 +61,7 @@ fun SessionPill(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val glass = LocalGlassTheme.current
     val stroke = Tokens.hairlineWidth(LocalDensity.current)
     val view = LocalView.current
     val animate = remember(context) { isAnimatorEnabled(context) }
@@ -66,6 +71,7 @@ fun SessionPill(
         Agent.OpenCode -> stringResource(R.string.agent_opencode)
         Agent.ClaudeCode -> stringResource(R.string.agent_claude_code)
         Agent.Agy -> stringResource(R.string.agent_agy)
+        Agent.Shell -> stringResource(R.string.agent_shell)
     }
 
     val dotColor = when (session.pty) {
@@ -79,19 +85,22 @@ fun SessionPill(
     } else {
         snap()
     }
+    val inactiveRim = if (glass.isGlass) Tokens.glassThinRim else Tokens.hairline
+    val activeBg = if (glass.isGlass) Tokens.glassPressedOverlay.compositeOver(Tokens.glassThinFill) else Tokens.elevated
+    val inactiveBg = if (glass.isGlass) Tokens.glassThinFill else Tokens.surface
     val borderColor by animateColorAsState(
-        targetValue = if (active) Tokens.accentBorder else Tokens.hairline,
+        targetValue = if (active) Tokens.accentBorder else inactiveRim,
         animationSpec = colorSpec,
         label = "pillBorder"
     )
     val bgColor by animateColorAsState(
-        targetValue = if (active) Tokens.elevated else Tokens.surface,
+        targetValue = if (active) activeBg else inactiveBg,
         animationSpec = colorSpec,
         label = "pillBg"
     )
 
-    val shape = RoundedCornerShape(Tokens.radiusPill)
-    val borderWidth = if (active) 1.dp else stroke
+    val shape = RoundedCornerShape(glass.pillRadius())
+    val borderWidth = if (active || glass.isGlass) 1.dp else stroke
 
     Box(modifier = modifier) {
         Box(
@@ -109,14 +118,16 @@ fun SessionPill(
                 ),
             contentAlignment = Alignment.Center
         ) {
+            val pillMod = Modifier
+                .height(Tokens.pillHeight)
+                .widthIn(max = if (active) 184.dp else 140.dp)
+                .clip(shape)
+                .background(bgColor)
+                .border(width = borderWidth, color = borderColor, shape = shape)
+                .let { if (glass.isGlass) it.topHighlight(Tokens.glassThinHighlight) else it }
+                .padding(horizontal = Tokens.space12)
             Row(
-                modifier = Modifier
-                    .height(Tokens.pillHeight)
-                    .widthIn(max = if (active) 184.dp else 140.dp)
-                    .clip(shape)
-                    .background(bgColor)
-                    .border(width = borderWidth, color = borderColor, shape = shape)
-                    .padding(horizontal = Tokens.space12),
+                modifier = pillMod,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -149,7 +160,7 @@ fun SessionPill(
         DropdownMenu(
             expanded = showMenu,
             onDismissRequest = { showMenu = false },
-            containerColor = Tokens.elevated
+            containerColor = if (glass.isGlass) Tokens.glassThickFillFallback else Tokens.elevated
         ) {
             DropdownMenuItem(
                 text = {

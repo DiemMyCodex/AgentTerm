@@ -32,7 +32,10 @@ import com.termux.R
 import com.termux.state.AttachKind
 import com.termux.ui.attach.AttachButton
 import com.termux.ui.icons.Lucide
+import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
+import com.termux.ui.theme.chromeBorder
+import com.termux.ui.theme.chromeFill
 
 private data class KeySpec(
     val id: String,
@@ -59,6 +62,7 @@ fun AgentActionBar(
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
+    val glass = LocalGlassTheme.current
     val stroke = Tokens.hairlineWidth(density)
     val fontScale = density.fontScale
 
@@ -85,13 +89,13 @@ fun AgentActionBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Tokens.surface)
+            .background(glass.chromeFill())
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(stroke)
-                .background(Tokens.hairline)
+                .height(if (glass.isGlass) 1.dp else stroke)
+                .background(glass.chromeBorder())
         )
 
         BoxWithConstraints(

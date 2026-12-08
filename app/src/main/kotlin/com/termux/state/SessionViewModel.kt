@@ -20,7 +20,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.File
 import java.lang.ref.WeakReference
 import java.util.UUID
 
@@ -34,12 +33,21 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
     private val startupTimeoutJobs = mutableMapOf<String, Job>()
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    private val settingsStore = GlassSettingsStore(application)
     private var terminalViewRef: WeakReference<TerminalView>? = null
     private var pendingLaunch: PendingLaunch? = null
     private var termuxService: TermuxService? = null
     private var bootstrapReady = false
 
-    private val _uiState = MutableStateFlow(AppUiState(recentProjects = defaultProjects()))
+    private val _uiState = MutableStateFlow(
+        AppUiState(
+            recentProjects = listOf("/sdcard/Documents/AntigravityX/workspaces", homePath),
+            homePath = homePath,
+            glassMode = settingsStore.loadGlassMode(),
+            isPowerSave = GlassSettingsStore.isPowerSave(application),
+            fontSizeSp = settingsStore.loadFontSizeSp()
+        )
+    )
     val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
 
     private val vaultCoordinator = VaultCoordinator(
@@ -47,19 +55,12 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
         scope = viewModelScope,
         updateVault = { transform -> _uiState.update { it.copy(vault = transform(it.vault)) } }
     )
-
     private val attachmentCoordinator = AttachmentCoordinator(
-        app = application,
-        homePath = homePath,
-        scope = viewModelScope,
-        updateSession = ::updateSession,
-        onInsertPath = ::insertPathToPty
+        app = application, homePath = homePath, scope = viewModelScope,
+        updateSession = ::updateSession, onInsertPath = ::insertPathToPty
     )
 
-    init {
-        attachmentCoordinator.cleanupExpired()
-        vaultCoordinator.load()
-    }
+    init { attachmentCoordinator.cleanupExpired(); vaultCoordinator.load() }
 
     private val sessionClient = object : TermuxTerminalSessionClientBase() {
         override fun onTextChanged(changedSession: TerminalSession) {
@@ -93,35 +94,27 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
 
     private val serviceListener = object : TermuxService.SessionEventsListener {
         override fun onSessionListChanged() = Unit
-        override fun onCurrentSessionRequested(session: TerminalSession) {
-            idForSession(session)?.let { selectSession(it) }
-        }
+        override fun onCurrentSessionRequested(session: TerminalSession) { idForSession(session)?.let { selectSession(it) } }
     }
 
-    fun bindTerminalView(view: TerminalView) {
-        terminalViewRef = WeakReference(view)
-    }
-
-    fun unbindTerminalView(view: TerminalView) {
-        if (terminalViewRef?.get() === view) terminalViewRef = null
-    }
+    fun bindTerminalView(view: TerminalView) { terminalViewRef = WeakReference(view) }
+    fun unbindTerminalView(view: TerminalView) { if (terminalViewRef?.get() === view) terminalViewRef = null }
 
     fun onServiceBound(service: TermuxService) {
         termuxService = service
         service.setTermuxTerminalSessionClient(sessionClient, serviceListener)
+        if (_uiState.value.sessions.isEmpty() && service.termuxSessionsSize > 0) {
+            val restored = SessionRestore.syncFromService(service, homePath, sessionBindings)
+            if (restored.isNotEmpty()) _uiState.update { it.copy(sessions = restored, activeId = restored.last().id, sheet = null) }
+        }
         if (bootstrapReady && _uiState.value.sessions.isEmpty()) openLauncher()
     }
 
-    fun onServiceUnbound() {
-        termuxService?.unsetTermuxTerminalSessionClient()
-        termuxService = null
-    }
+    fun onServiceUnbound() { termuxService?.unsetTermuxTerminalSessionClient(); termuxService = null }
 
     fun onBootstrapReady() {
         bootstrapReady = true
-        viewModelScope.launch(Dispatchers.IO) {
-            PrefixRelocator.ensureInstalled()
-        }
+        viewModelScope.launch(Dispatchers.IO) { PrefixRelocator.ensureInstalled() }
         if (termuxService != null && _uiState.value.sessions.isEmpty()) openLauncher()
     }
 
@@ -130,11 +123,7 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
     fun openPreview(attachmentId: String) = _uiState.update { it.copy(sheet = SheetState.Preview(attachmentId)) }
     fun dismissSheet() = _uiState.update { it.copy(sheet = null) }
     fun dismissBanner() = _uiState.update { it.copy(banner = null) }
-
-    fun openVault() {
-        _uiState.update { it.copy(sheet = SheetState.Vault) }
-        vaultCoordinator.load()
-    }
+    fun openVault() { _uiState.update { it.copy(sheet = SheetState.Vault) }; vaultCoordinator.load() }
 
     fun selectSession(id: String) {
         _uiState.update { state ->
@@ -146,15 +135,12 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
 
     fun toggleAttachMode() {
         _uiState.update { state ->
-            val next = if (state.attachMode == AttachKind.Image) AttachKind.File else AttachKind.Image
-            state.copy(attachMode = next)
+            state.copy(attachMode = if (state.attachMode == AttachKind.Image) AttachKind.File else AttachKind.Image)
         }
     }
 
     fun addRecentProject(path: String) {
-        _uiState.update { state ->
-            state.copy(recentProjects = (listOf(path) + state.recentProjects.filterNot { it == path }).take(3))
-        }
+        _uiState.update { it.copy(recentProjects = (listOf(path) + it.recentProjects.filterNot { p -> p == path }).take(3)) }
     }
 
     fun onStoragePermissionUpdated() {
@@ -172,11 +158,34 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun setGlassMode(mode: GlassMode) {
+        settingsStore.saveGlassMode(mode)
+        _uiState.update { it.copy(glassMode = mode) }
+    }
+
+    fun refreshPowerSave(isPowerSave: Boolean) {
+        _uiState.update { if (it.isPowerSave == isPowerSave) it else it.copy(isPowerSave = isPowerSave) }
+    }
+
+    fun setFontSizeSp(sp: Int) {
+        val clamped = sp.coerceIn(GlassSettingsStore.MIN_FONT_SP, GlassSettingsStore.MAX_FONT_SP)
+        if (_uiState.value.fontSizeSp == clamped) return
+        settingsStore.saveFontSizeSp(clamped)
+        _uiState.update { it.copy(fontSizeSp = clamped) }
+    }
+
+    fun bumpExtraKeysReload() = _uiState.update { it.copy(extraKeysReloadTick = it.extraKeysReloadTick + 1) }
+
+    fun launchShellQuick() {
+        emitHaptic(isError = false)
+        launchAgent(Agent.Shell, homePath, null)
+    }
+
     fun launchAgent(agent: Agent, workingDir: String, profile: VaultProfileUi?) {
         val service = termuxService ?: return
         if (!ensureWorkspaceAccess(agent, workingDir, profile)) return
         val id = UUID.randomUUID().toString()
-        val projectName = File(workingDir).name.ifEmpty { workingDir }
+        val projectName = SessionRestore.projectLabel(workingDir, homePath)
         addRecentProject(workingDir)
         sessionProfiles[id] = profile
         val missingCmd = missingCommandOrNull(agent)
@@ -239,18 +248,12 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
     fun testVaultProfile(profile: VaultProfileUi) = vaultCoordinator.test(profile)
 
     private fun spawnPty(
-        id: String,
-        agent: Agent,
-        workingDir: String,
-        profile: VaultProfileUi?,
-        service: TermuxService,
-        agentMissing: Boolean
+        id: String, agent: Agent, workingDir: String, profile: VaultProfileUi?, service: TermuxService, agentMissing: Boolean
     ) {
         val created = PtySpawner.spawn(service, id, agent, workingDir, profile, agentMissing)
         if (created == null) {
             updateSession(id) { it.copy(pty = PtyState.SpawnFailed("Unable to start PTY")) }
-            emitHaptic(isError = true)
-            return
+            emitHaptic(isError = true); return
         }
         sessionBindings[id] = created.terminalSession
         emitHaptic(isError = false)
@@ -262,20 +265,15 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
                 emitHaptic(isError = true)
             }
         }
-        viewModelScope.launch {
-            delay(250L)
-            markAlive(created.terminalSession)
-        }
+        viewModelScope.launch { delay(250L); markAlive(created.terminalSession) }
     }
 
     private fun missingCommandOrNull(agent: Agent): String? = PtySpawner.missingInstallCommand(homePath, agent)
-
     private fun markAlive(session: TerminalSession) {
         val id = idForSession(session) ?: return
         startupTimeoutJobs.remove(id)?.cancel()
         updateSession(id) { if (it.pty is PtyState.Starting) it.copy(pty = PtyState.Alive) else it }
     }
-
     private fun emitHaptic(isError: Boolean) = _uiState.update { it.copy(hapticEvent = HapticEvent(System.nanoTime(), isError)) }
     private fun insertPathToPty(sessionId: String, agent: Agent, path: String) {
         val formatted = AttachInsertFormat.format(agent, path)
@@ -285,5 +283,4 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { state -> state.copy(sessions = state.sessions.map { if (it.id == id) transform(it) else it }) }
     }
     private fun idForSession(session: TerminalSession): String? = sessionBindings.entries.firstOrNull { it.value === session }?.key
-    private fun defaultProjects(): List<String> = listOf("/sdcard/Documents/AntigravityX/workspaces", homePath)
 }

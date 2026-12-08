@@ -35,7 +35,11 @@ import com.termux.ui.icons.Lucide
 import com.termux.ui.sheets.AppleEaseOut
 import com.termux.ui.sheets.isAnimatorEnabled
 import com.termux.ui.theme.AgentTypography
+import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
+import com.termux.ui.theme.chipRadius
+import com.termux.ui.theme.launchFill
+import com.termux.ui.theme.topHighlight
 
 @Composable
 fun EmptyState(
@@ -80,6 +84,8 @@ fun EmptyState(
             overflow = TextOverflow.Ellipsis
         )
         Spacer(modifier = Modifier.height(Tokens.space20))
+        val glass = LocalGlassTheme.current
+        val btnShape = RoundedCornerShape(glass.chipRadius())
         Box(
             modifier = Modifier
                 .height(Tokens.touchTargetMin)
@@ -87,8 +93,9 @@ fun EmptyState(
                     scaleX = scale
                     scaleY = scale
                 }
-                .clip(RoundedCornerShape(Tokens.radiusButton))
-                .background(Tokens.accent)
+                .clip(btnShape)
+                .background(glass.launchFill())
+                .let { if (glass.isGlass) it.topHighlight(Tokens.glassThinHighlight) else it }
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,

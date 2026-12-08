@@ -1,11 +1,7 @@
 package com.termux.ui.terminal
 
-import android.content.Context
 import android.graphics.Typeface
 import android.util.TypedValue
-import android.view.KeyEvent
-import android.view.MotionEvent
-import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -26,20 +21,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.res.ResourcesCompat
 import com.termux.R
+import com.termux.shared.termux.extrakeys.ExtraKeysView
 import com.termux.state.Agent
 import com.termux.state.BannerState
+import com.termux.state.GlassSettingsStore
 import com.termux.state.PtyState
 import com.termux.state.SessionUi
-import com.termux.terminal.TerminalColors
 import com.termux.terminal.TerminalSession
-import com.termux.terminal.TextStyle
 import com.termux.ui.theme.AgentTypography
+import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
+import com.termux.ui.theme.viewportFill
 import com.termux.view.TerminalView
-import com.termux.view.TerminalViewClient
 
 class TerminalViewportHolder {
     var view: TerminalView? = null
+    var extraKeysView: ExtraKeysView? = null
     var attachedSessionId: String? = null
     var appliedFontPx: Int = -1
 }
@@ -49,6 +46,7 @@ fun TerminalViewport(
     activeSession: SessionUi?,
     terminalSession: TerminalSession?,
     fontSizeSp: Int,
+    onFontSizeChange: (Int) -> Unit,
     isSheetOpen: Boolean,
     banner: BannerState?,
     holder: TerminalViewportHolder,
@@ -64,11 +62,15 @@ fun TerminalViewport(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
+    val glass = LocalGlassTheme.current
     val sheetOpenState by rememberUpdatedState(isSheetOpen)
-    val fontSizePx = remember(fontSizeSp, density) {
+    val fontSizeState by rememberUpdatedState(fontSizeSp)
+    val onFontSizeChangeState by rememberUpdatedState(onFontSizeChange)
+    val clampedSp = fontSizeSp.coerceIn(GlassSettingsStore.MIN_FONT_SP, GlassSettingsStore.MAX_FONT_SP)
+    val fontSizePx = remember(clampedSp, density) {
         TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_SP,
-            fontSizeSp.coerceIn(11, 18).toFloat(),
+            clampedSp.toFloat(),
             context.resources.displayMetrics
         ).toInt().coerceAtLeast(12)
     }
@@ -86,7 +88,7 @@ fun TerminalViewport(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Tokens.canvas)
+            .background(glass.viewportFill())
     ) {
         if (activeSession == null || terminalSession == null) {
             EmptyState(onLaunchAgent = onLaunchAgent)
@@ -101,11 +103,14 @@ fun TerminalViewport(
                 factory = { ctx ->
                     applyDefaultTerminalPalette()
                     TerminalView(ctx, null).apply {
-                        setBackgroundColor(Tokens.canvas.toArgb())
+                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
                         setTerminalViewClient(
                             AgentTerminalViewClient(
                                 context = ctx,
                                 terminalViewProvider = { this },
+                                extraKeysProvider = { holder.extraKeysView },
+                                fontSizeSpProvider = { fontSizeState },
+                                onFontSizeChange = { onFontSizeChangeState(it) },
                                 isSelectedProvider = { !sheetOpenState },
                                 onTap = onTerminalTapped
                             )
@@ -140,11 +145,7 @@ fun TerminalViewport(
                     if (holder.attachedSessionId != activeId || view.currentSession !== terminalSession) {
                         holder.attachedSessionId = activeId
                         view.attachSession(terminalSession)
-                        terminalSession.emulator?.mColors?.let { colors ->
-                            colors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND] = Tokens.canvas.toArgb()
-                            colors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND] = Tokens.textPrimary.toArgb()
-                            colors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR] = Tokens.accent.toArgb()
-                        }
+                        applySessionPalette(terminalSession.emulator?.mColors)
                         view.post {
                             view.updateSize()
                             view.onScreenUpdated()
@@ -182,15 +183,17 @@ fun TerminalViewport(
 
 @Composable
 private fun StartingOverlay(agent: Agent) {
+    val glass = LocalGlassTheme.current
     val agentName = when (agent) {
         Agent.OpenCode -> stringResource(R.string.agent_opencode)
         Agent.ClaudeCode -> stringResource(R.string.agent_claude_code)
         Agent.Agy -> stringResource(R.string.agent_agy)
+        Agent.Shell -> stringResource(R.string.agent_shell)
     }
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Tokens.canvas),
+            .background(glass.viewportFill()),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -199,58 +202,4 @@ private fun StartingOverlay(agent: Agent) {
             color = Tokens.textTertiary
         )
     }
-}
-
-private fun applyDefaultTerminalPalette() {
-    TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_BACKGROUND] = Tokens.canvas.toArgb()
-    TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_FOREGROUND] = Tokens.textPrimary.toArgb()
-    TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_CURSOR] = Tokens.accent.toArgb()
-}
-
-private class AgentTerminalViewClient(
-    private val context: Context,
-    private val terminalViewProvider: () -> TerminalView,
-    private val isSelectedProvider: () -> Boolean,
-    private val onTap: () -> Unit
-) : TerminalViewClient {
-
-    override fun onScale(scale: Float): Float = scale
-    override fun onSingleTapUp(e: MotionEvent) {
-        val view = terminalViewProvider()
-        view.requestFocus()
-        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-        imm?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
-        onTap()
-    }
-
-    override fun shouldBackButtonBeMappedToEscape(): Boolean = false
-    override fun shouldEnforceCharBasedInput(): Boolean = true
-    override fun shouldUseCtrlSpaceWorkaround(): Boolean = false
-    override fun isTerminalViewSelected(): Boolean = isSelectedProvider()
-    override fun copyModeChanged(copyMode: Boolean) = Unit
-    override fun onKeyDown(keyCode: Int, e: KeyEvent, session: TerminalSession): Boolean = false
-    override fun onKeyUp(keyCode: Int, e: KeyEvent): Boolean = false
-    override fun onLongPress(event: MotionEvent): Boolean = false
-    override fun readControlKey(): Boolean = false
-    override fun readAltKey(): Boolean = false
-    override fun readShiftKey(): Boolean = false
-    override fun readFnKey(): Boolean = false
-    override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean = false
-
-    override fun onEmulatorSet() {
-        val view = terminalViewProvider()
-        view.mEmulator?.mColors?.let { colors ->
-            colors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND] = Tokens.canvas.toArgb()
-            colors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND] = Tokens.textPrimary.toArgb()
-            colors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR] = Tokens.accent.toArgb()
-        }
-    }
-
-    override fun logError(tag: String?, message: String?) = Unit
-    override fun logWarn(tag: String?, message: String?) = Unit
-    override fun logInfo(tag: String?, message: String?) = Unit
-    override fun logDebug(tag: String?, message: String?) = Unit
-    override fun logVerbose(tag: String?, message: String?) = Unit
-    override fun logStackTraceWithMessage(tag: String?, message: String?, e: Exception?) = Unit
-    override fun logStackTrace(tag: String?, e: Exception?) = Unit
 }

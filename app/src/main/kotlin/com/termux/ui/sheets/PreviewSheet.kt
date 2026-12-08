@@ -31,7 +31,10 @@ import com.termux.state.AttachKind
 import com.termux.state.AttachmentUi
 import com.termux.ui.attach.AttachmentCopier
 import com.termux.ui.theme.AgentTypography
+import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
+import com.termux.ui.theme.cardRadius
+import com.termux.ui.theme.glassThinSurface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -44,8 +47,10 @@ fun PreviewSheet(
     attachment: AttachmentUi.Ready,
     onDismiss: () -> Unit
 ) {
+    val glass = LocalGlassTheme.current
     val density = LocalDensity.current
     val stroke = Tokens.hairlineWidth(density)
+    val cardShape = RoundedCornerShape(glass.cardRadius())
     val clipboard = LocalClipboardManager.current
 
     SheetScaffold(onDismiss = onDismiss) { requestDismiss ->
@@ -79,8 +84,12 @@ fun PreviewSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 360.dp)
-                            .clip(RoundedCornerShape(Tokens.radiusChip))
-                            .border(width = stroke, color = Tokens.hairline, shape = RoundedCornerShape(Tokens.radiusChip))
+                            .clip(cardShape)
+                            .border(
+                                width = if (glass.isGlass) 1.dp else stroke,
+                                color = if (glass.isGlass) Tokens.glassThinRim else Tokens.hairline,
+                                shape = cardShape
+                            )
                     )
                 }
             } else {
@@ -91,9 +100,7 @@ fun PreviewSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(Tokens.radiusChip))
-                        .background(Tokens.elevated)
-                        .border(width = stroke, color = Tokens.hairline, shape = RoundedCornerShape(Tokens.radiusChip))
+                        .glassThinSurface(glass = glass, shape = cardShape, solidStroke = stroke)
                         .padding(Tokens.space12)
                 ) {
                     Text(

@@ -59,6 +59,7 @@ object StorageProbe {
             ).joinToString(" && ")
             Agent.ClaudeCode -> "$mirror && $upgrade && apt install -y nodejs && npm install -g @anthropic-ai/claude-code"
             Agent.Agy -> "$mirror && $upgrade && apt install -y curl && curl -fsSL https://antigravity.google/cli/install.sh | bash"
+            Agent.Shell -> ""
         }
     }
 }

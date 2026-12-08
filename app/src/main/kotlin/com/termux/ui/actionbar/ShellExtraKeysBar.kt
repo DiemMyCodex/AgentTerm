@@ -123,7 +123,7 @@ fun ShellExtraKeysBar(
                 },
                 update = { view ->
                     viewportHolder.extraKeysView = view
-                    view.buttonTextAllCaps = allCaps
+                    view.setButtonTextAllCaps(allCaps)
                     view.setButtonColors(textColor, activeTextColor, buttonBg, activeBg)
                     view.extraKeysViewClient = viewportHolder.view?.let { TerminalExtraKeys(it) }
                     val cacheKey = "$reloadTick:${glass.isGlass}:$rowCount"

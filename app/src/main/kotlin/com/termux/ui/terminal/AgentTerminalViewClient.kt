@@ -9,7 +9,6 @@ import com.termux.shared.termux.extrakeys.ExtraKeysView
 import com.termux.shared.termux.extrakeys.SpecialButton
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties
 import com.termux.state.GlassSettingsStore
-import com.termux.terminal.TerminalColorScheme
 import com.termux.terminal.TerminalColors
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TextStyle
@@ -17,7 +16,7 @@ import com.termux.ui.theme.Tokens
 import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
 
-fun applySessionPalette(colors: TerminalColorScheme?) {
+fun applySessionPalette(colors: TerminalColors?) {
     colors ?: return
     colors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND] = Tokens.canvas.toArgb()
     colors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND] = Tokens.textPrimary.toArgb()

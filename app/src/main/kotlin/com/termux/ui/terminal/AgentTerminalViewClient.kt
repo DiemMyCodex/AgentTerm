@@ -56,6 +56,7 @@ class AgentTerminalViewClient(
         terminalView.requestFocus()
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
         imm?.showSoftInput(terminalView, InputMethodManager.SHOW_IMPLICIT)
+        holder.onTap()
     }
 
     override fun shouldBackButtonBeMappedToEscape(): Boolean =

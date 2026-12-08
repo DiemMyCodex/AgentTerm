@@ -42,6 +42,7 @@ class TerminalViewportHolder {
     var attachedSessionId: String? = null
     var appliedFontPx: Int = -1
     var appliedImeComposing: Boolean? = null
+    var onTap: () -> Unit = {}
 }
 
 @Composable
@@ -143,6 +144,7 @@ fun TerminalViewport(
                 },
                 update = { view ->
                     holder.view = view
+                    holder.onTap = onTerminalTapped
                     onBindView(view)
                     if (holder.appliedImeComposing != imeComposingState) {
                         holder.appliedImeComposing = imeComposingState

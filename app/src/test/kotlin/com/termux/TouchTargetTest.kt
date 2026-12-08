@@ -1,11 +1,13 @@
 package com.termux
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToNode
@@ -31,14 +33,14 @@ class TouchTargetTest {
     fun phone412dpFixedActionBarShowsAllKeysWithoutScroll() {
         renderChrome()
         assertTopBarAndLeadingKeys()
-        composeRule.onNodeWithTag("agent_action_bar_scroll").assertDoesNotExist()
+        composeRule.onAllNodesWithTag("agent_action_bar_scroll").assertCountEquals(0)
         actionKeys().forEach { description ->
             composeRule.onNodeWithContentDescription(description)
                 .assertWidthIsAtLeast(44.dp)
                 .assertHeightIsAtLeast(48.dp)
         }
-        composeRule.onNodeWithContentDescription("Left arrow").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription("Right arrow").assertDoesNotExist()
+        composeRule.onAllNodesWithContentDescription("Left arrow").assertCountEquals(0)
+        composeRule.onAllNodesWithContentDescription("Right arrow").assertCountEquals(0)
     }
 
     @Test
@@ -51,8 +53,8 @@ class TouchTargetTest {
         composeRule.onNodeWithContentDescription("Paste from clipboard")
             .assertWidthIsAtLeast(44.dp)
             .assertHeightIsAtLeast(48.dp)
-        composeRule.onNodeWithContentDescription("Left arrow").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription("Right arrow").assertDoesNotExist()
+        composeRule.onAllNodesWithContentDescription("Left arrow").assertCountEquals(0)
+        composeRule.onAllNodesWithContentDescription("Right arrow").assertCountEquals(0)
     }
 
     private fun actionKeys(): List<String> = listOf(

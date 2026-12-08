@@ -1,6 +1,7 @@
 package com.termux
 
 import com.termux.state.Agent
+import com.termux.state.AgentShellEnvironment
 import com.termux.state.PtySpawner
 import com.termux.state.StorageProbe
 import org.junit.Assert.assertFalse
@@ -59,5 +60,15 @@ class StorageProbeTest {
             setExecutable(true)
         }
         assertTrue(StorageProbe.findAgentBinary(prefixBin.absolutePath, home.absolutePath, "opencode") == bin)
+    }
+
+    @Test
+    fun resolvesTermuxExecLdPreloadLibrary() {
+        val libDir = tempFolder.newFolder("lib")
+        assertTrue(AgentShellEnvironment.resolveLdPreload(libDir.absolutePath) == null)
+        val legacy = File(libDir, "libtermux-exec.so").apply { writeText("elf") }
+        assertTrue(AgentShellEnvironment.resolveLdPreload(libDir.absolutePath) == legacy.absolutePath)
+        val primary = File(libDir, "libtermux-exec-ld-preload.so").apply { writeText("elf") }
+        assertTrue(AgentShellEnvironment.resolveLdPreload(libDir.absolutePath) == primary.absolutePath)
     }
 }

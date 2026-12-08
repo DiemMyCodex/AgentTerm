@@ -3,11 +3,12 @@ package com.termux.state
 import android.content.Context
 import com.termux.shared.termux.TermuxConstants
 import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment
+import java.io.File
 import java.util.HashMap
 
 /**
- * Extends TermuxShellEnvironment to expose $HOME/.local/bin and inject optional
- * Vault profile credentials into spawned agent PTY sessions.
+ * Extends TermuxShellEnvironment to expose user bin directories, preload termux-exec,
+ * and inject optional Vault profile credentials into spawned agent PTY sessions.
  */
 class AgentShellEnvironment(
     private val profile: VaultProfileUi?
@@ -24,6 +25,9 @@ class AgentShellEnvironment(
         if (missing.isNotEmpty()) {
             env[ENV_PATH] = (missing + currentParts).joinToString(":")
         }
+        if (!isFailSafe && env["LD_PRELOAD"].isNullOrEmpty()) {
+            resolveLdPreload(TermuxConstants.TERMUX_LIB_PREFIX_DIR_PATH)?.let { env["LD_PRELOAD"] = it }
+        }
 
         if (profile != null) {
             val normalizedBase = profile.baseUrl.trimEnd('/')
@@ -33,5 +37,14 @@ class AgentShellEnvironment(
             env["ANTHROPIC_BASE_URL"] = normalizedBase
         }
         return env
+    }
+
+    companion object {
+        private val PRELOAD_LIBS = listOf("libtermux-exec-ld-preload.so", "libtermux-exec.so")
+
+        fun resolveLdPreload(libDirPath: String): String? =
+            PRELOAD_LIBS.map { File(libDirPath, it) }
+                .firstOrNull { it.isFile }
+                ?.absolutePath
     }
 }

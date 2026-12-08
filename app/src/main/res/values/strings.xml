@@ -259,6 +259,8 @@
     <string name="cd_attach_file">Attach file (long-press for image)</string>
     <string name="cd_arrow_up">Up arrow</string>
     <string name="cd_arrow_down">Down arrow</string>
+    <string name="cd_arrow_left">Left arrow</string>
+    <string name="cd_arrow_right">Right arrow</string>
     <string name="cd_paste">Paste from clipboard</string>
     <string name="cd_remove_attachment">Remove attachment</string>
     <string name="cd_copy">Copy</string>
@@ -278,6 +280,9 @@
     <string name="glass_on">On</string>
     <string name="glass_reduced">Reduced</string>
     <string name="glass_off">Off</string>
+    <string name="vault_ime_section">IME composing (Telex)</string>
+    <string name="ime_telex_on">On</string>
+    <string name="ime_raw_off">Raw</string>
     <string name="vault_empty">No profiles</string>
     <string name="vault_add_profile">Add profile</string>
     <string name="vault_retry">Retry</string>

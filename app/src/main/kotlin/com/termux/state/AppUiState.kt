@@ -111,6 +111,7 @@ data class AppUiState(
     val glassMode: GlassMode = GlassMode.On,
     val isPowerSave: Boolean = false,
     val fontSizeSp: Int = GlassSettingsStore.DEFAULT_FONT_SP,
+    val imeComposingEnabled: Boolean = true,
     val extraKeysReloadTick: Int = 0,
     val metricsText: String? = null,
     val vault: VaultScreenState = VaultScreenState(),

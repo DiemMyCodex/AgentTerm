@@ -36,4 +36,16 @@ class ShellLaunchTest {
         assertEquals(GlassMode.Reduced, GlassSettingsStore.resolveEffectiveMode(GlassMode.Reduced, isPowerSave = false))
         assertEquals(GlassMode.Off, GlassSettingsStore.resolveEffectiveMode(GlassMode.Off, isPowerSave = true))
     }
+
+    @Test
+    fun arrowDirectionsEmitStandardAndAppCursorEscapeSequences() {
+        assertEquals("\u001b[A", PtySpawner.ArrowDirection.Up.sequence(appCursor = false))
+        assertEquals("\u001bOA", PtySpawner.ArrowDirection.Up.sequence(appCursor = true))
+        assertEquals("\u001b[B", PtySpawner.ArrowDirection.Down.sequence(appCursor = false))
+        assertEquals("\u001bOB", PtySpawner.ArrowDirection.Down.sequence(appCursor = true))
+        assertEquals("\u001b[D", PtySpawner.ArrowDirection.Left.sequence(appCursor = false))
+        assertEquals("\u001bOD", PtySpawner.ArrowDirection.Left.sequence(appCursor = true))
+        assertEquals("\u001b[C", PtySpawner.ArrowDirection.Right.sequence(appCursor = false))
+        assertEquals("\u001bOC", PtySpawner.ArrowDirection.Right.sequence(appCursor = true))
+    }
 }

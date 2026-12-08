@@ -35,7 +35,7 @@ import com.termux.ui.icons.Lucide
 import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
 import com.termux.ui.theme.chromeBorder
-import com.termux.ui.theme.chromeFill
+import com.termux.ui.theme.glassChromeBar
 
 private data class KeySpec(
     val id: String,
@@ -57,6 +57,8 @@ fun AgentActionBar(
     onSendCtrlC: () -> Unit,
     onSendUp: () -> Unit,
     onSendDown: () -> Unit,
+    onSendLeft: () -> Unit = {},
+    onSendRight: () -> Unit = {},
     onSendSlash: () -> Unit,
     onPaste: () -> Unit,
     modifier: Modifier = Modifier
@@ -74,6 +76,13 @@ fun AgentActionBar(
         KeySpec("esc", label = escLabel, description = escLabel, onAction = onSendEscape),
         KeySpec("tab", label = tabLabel, description = tabLabel, onAction = onSendTab),
         KeySpec("ctrl_c", label = ctrlCLabel, description = ctrlCLabel, onAction = onSendCtrlC),
+        KeySpec(
+            "left",
+            icon = Lucide.ArrowLeft,
+            description = stringResource(R.string.cd_arrow_left),
+            repeatable = true,
+            onAction = onSendLeft
+        ),
         KeySpec("up", icon = Lucide.ArrowUp, description = stringResource(R.string.cd_arrow_up), repeatable = true, onAction = onSendUp),
         KeySpec(
             "down",
@@ -82,14 +91,21 @@ fun AgentActionBar(
             repeatable = true,
             onAction = onSendDown
         ),
-        KeySpec("slash", label = slashLabel, description = slashLabel, onAction = onSendSlash),
-        KeySpec("paste", icon = Lucide.ClipboardPaste, description = stringResource(R.string.cd_paste), onAction = onPaste)
+        KeySpec(
+            "right",
+            icon = Lucide.ArrowRight,
+            description = stringResource(R.string.cd_arrow_right),
+            repeatable = true,
+            onAction = onSendRight
+        ),
+        KeySpec("paste", icon = Lucide.ClipboardPaste, description = stringResource(R.string.cd_paste), onAction = onPaste),
+        KeySpec("slash", label = slashLabel, description = slashLabel, onAction = onSendSlash)
     )
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(glass.chromeFill())
+            .glassChromeBar(glass)
     ) {
         Box(
             modifier = Modifier
@@ -104,7 +120,7 @@ fun AgentActionBar(
                 .height(Tokens.actionBarHeight),
             contentAlignment = Alignment.Center
         ) {
-            val useScrollable = maxWidth < 368.dp || fontScale > 1.15f
+            val useScrollable = maxWidth < 456.dp || fontScale > 1.15f
             if (useScrollable) {
                 val keyModifier = Modifier.width(Tokens.actionKeyMin)
                 LazyRow(

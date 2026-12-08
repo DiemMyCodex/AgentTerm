@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
@@ -48,6 +49,36 @@ fun GlassThemeState.thinFill(pressed: Boolean = false, fallbackSolid: Color = To
     return if (pressed) Tokens.glassPressedOverlay.compositeOver(Tokens.glassThinFill) else Tokens.glassThinFill
 }
 
+private val thinSheenBrush = Brush.verticalGradient(
+    0f to Color.White.copy(alpha = 0.08f),
+    0.45f to Color.White.copy(alpha = 0.015f),
+    1f to Color.Black.copy(alpha = 0.06f)
+)
+
+private val regularSheenBrush = Brush.verticalGradient(
+    0f to Color.White.copy(alpha = 0.055f),
+    0.5f to Color.Transparent,
+    1f to Color.Black.copy(alpha = 0.08f)
+)
+
+private val thickSheenBrush = Brush.verticalGradient(
+    0f to Color.White.copy(alpha = 0.09f),
+    0.22f to Color.White.copy(alpha = 0.025f),
+    1f to Color.Black.copy(alpha = 0.05f)
+)
+
+private val thinSpecularRim = Brush.verticalGradient(
+    0f to Tokens.glassThinHighlight,
+    0.45f to Tokens.glassThinRim,
+    1f to Color.White.copy(alpha = 0.07f)
+)
+
+private val thickSpecularRim = Brush.verticalGradient(
+    0f to Tokens.glassThickHighlight,
+    0.35f to Tokens.glassThickRim,
+    1f to Color.White.copy(alpha = 0.08f)
+)
+
 fun Modifier.topHighlight(color: Color, strokeWidth: Dp = 1.dp): Modifier = this.drawWithContent {
     drawContent()
     val strokePx = strokeWidth.toPx()
@@ -59,6 +90,11 @@ fun Modifier.topHighlight(color: Color, strokeWidth: Dp = 1.dp): Modifier = this
     )
 }
 
+fun Modifier.glassChromeBar(glass: GlassThemeState): Modifier {
+    val base = this.background(glass.chromeFill())
+    return if (glass.isGlass) base.background(regularSheenBrush) else base
+}
+
 fun Modifier.glassThinSurface(
     glass: GlassThemeState,
     shape: Shape,
@@ -68,21 +104,15 @@ fun Modifier.glassThinSurface(
     solidFill: Color = Tokens.elevated
 ): Modifier {
     val fill = glass.thinFill(pressed = pressed, fallbackSolid = solidFill)
-    val rimWidth = when {
-        selected -> 1.dp
-        glass.isGlass -> 1.dp
-        else -> solidStroke
-    }
-    val rimColor = when {
-        selected -> Tokens.accentBorder
-        glass.isGlass -> Tokens.glassThinRim
-        else -> Tokens.hairline
-    }
-    val base = this
+    val clipped = this
         .clip(shape)
         .background(fill)
-        .border(width = rimWidth, color = rimColor, shape = shape)
-    return if (glass.isGlass) base.topHighlight(Tokens.glassThinHighlight) else base
+        .let { if (glass.isGlass) it.background(thinSheenBrush) else it }
+    return when {
+        selected -> clipped.border(width = 1.dp, color = Tokens.accentBorder, shape = shape)
+        glass.isGlass -> clipped.border(width = 1.dp, brush = thinSpecularRim, shape = shape)
+        else -> clipped.border(width = solidStroke, color = Tokens.hairline, shape = shape)
+    }
 }
 
 fun Modifier.glassRegularSurface(
@@ -90,11 +120,15 @@ fun Modifier.glassRegularSurface(
     shape: Shape,
     solidStroke: Dp
 ): Modifier {
-    val rimWidth = if (glass.isGlass) 1.dp else solidStroke
-    return this
+    val clipped = this
         .clip(shape)
         .background(glass.chromeFill())
-        .border(width = rimWidth, color = glass.chromeBorder(), shape = shape)
+        .let { if (glass.isGlass) it.background(regularSheenBrush) else it }
+    return if (glass.isGlass) {
+        clipped.border(width = 1.dp, brush = thinSpecularRim, shape = shape)
+    } else {
+        clipped.border(width = solidStroke, color = glass.chromeBorder(), shape = shape)
+    }
 }
 
 fun Modifier.glassThickSurface(
@@ -102,10 +136,13 @@ fun Modifier.glassThickSurface(
     shape: Shape,
     solidStroke: Dp
 ): Modifier {
-    val rimWidth = if (glass.isGlass) 1.dp else solidStroke
-    val base = this
+    val clipped = this
         .clip(shape)
         .background(glass.sheetFill())
-        .border(width = rimWidth, color = glass.sheetBorder(), shape = shape)
-    return if (glass.isGlass) base.topHighlight(Tokens.glassThickHighlight) else base
+        .let { if (glass.isGlass) it.background(thickSheenBrush) else it }
+    return if (glass.isGlass) {
+        clipped.border(width = 1.dp, brush = thickSpecularRim, shape = shape)
+    } else {
+        clipped.border(width = solidStroke, color = glass.sheetBorder(), shape = shape)
+    }
 }

@@ -40,7 +40,7 @@ import com.termux.ui.theme.HapticCompat
 import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
 import com.termux.ui.theme.chromeBorder
-import com.termux.ui.theme.chromeFill
+import com.termux.ui.theme.glassChromeBar
 
 @Composable
 fun TopBar(
@@ -64,7 +64,7 @@ fun TopBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(glass.chromeFill())
+            .glassChromeBar(glass)
             .statusBarsPadding()
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {

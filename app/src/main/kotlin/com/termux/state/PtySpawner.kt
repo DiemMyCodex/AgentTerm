@@ -49,15 +49,18 @@ object PtySpawner {
         )
     }
 
-    fun sendArrow(session: TerminalSession, up: Boolean) {
+    enum class ArrowDirection(private val normalChar: Char) {
+        Up('A'),
+        Down('B'),
+        Right('C'),
+        Left('D');
+
+        fun sequence(appCursor: Boolean): String = if (appCursor) "\u001bO$normalChar" else "\u001b[$normalChar"
+    }
+
+    fun sendArrow(session: TerminalSession, direction: ArrowDirection) {
         val appCursor = session.emulator?.isCursorKeysApplicationMode == true
-        val seq = when {
-            up && appCursor -> "\u001bOA"
-            up -> "\u001b[A"
-            appCursor -> "\u001bOB"
-            else -> "\u001b[B"
-        }
-        session.write(seq)
+        session.write(direction.sequence(appCursor))
     }
 
     fun pasteClipboard(context: Context, session: TerminalSession) {

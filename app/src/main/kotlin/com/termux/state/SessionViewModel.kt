@@ -45,7 +45,8 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
             homePath = homePath,
             glassMode = settingsStore.loadGlassMode(),
             isPowerSave = GlassSettingsStore.isPowerSave(application),
-            fontSizeSp = settingsStore.loadFontSizeSp()
+            fontSizeSp = settingsStore.loadFontSizeSp(),
+            imeComposingEnabled = settingsStore.loadImeComposingEnabled()
         )
     )
     val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
@@ -176,6 +177,11 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
 
     fun bumpExtraKeysReload() = _uiState.update { it.copy(extraKeysReloadTick = it.extraKeysReloadTick + 1) }
 
+    fun setImeComposingEnabled(enabled: Boolean) {
+        settingsStore.saveImeComposingEnabled(enabled)
+        _uiState.update { it.copy(imeComposingEnabled = enabled) }
+    }
+
     fun launchShellQuick() {
         emitHaptic(isError = false)
         launchAgent(Agent.Shell, homePath, null)
@@ -239,7 +245,9 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
         _uiState.value.activeSession?.let { attachmentCoordinator.removeAttachment(it, attachmentId) }
     fun sendRaw(bytes: String) { _uiState.value.activeId?.let { sessionBindings[it]?.write(bytes) } }
 
-    fun sendArrow(up: Boolean) { _uiState.value.activeId?.let { sessionBindings[it] }?.let { PtySpawner.sendArrow(it, up) } }
+    fun sendArrow(direction: PtySpawner.ArrowDirection) {
+        _uiState.value.activeId?.let { sessionBindings[it] }?.let { PtySpawner.sendArrow(it, direction) }
+    }
     fun pasteClipboard() { _uiState.value.activeId?.let { sessionBindings[it] }?.let { PtySpawner.pasteClipboard(getApplication(), it) } }
 
     fun loadVault() = vaultCoordinator.load()

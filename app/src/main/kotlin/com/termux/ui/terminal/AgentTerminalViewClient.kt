@@ -36,6 +36,7 @@ class AgentTerminalViewClient(
     private val fontSizeSpProvider: () -> Int,
     private val onFontSizeChange: (Int) -> Unit,
     private val isSelectedProvider: () -> Boolean,
+    private val imeComposingProvider: () -> Boolean = { true },
     private val onTap: () -> Unit
 ) : TerminalViewClient {
 
@@ -64,7 +65,10 @@ class AgentTerminalViewClient(
     override fun shouldBackButtonBeMappedToEscape(): Boolean =
         TermuxAppSharedProperties.init(context).isBackKeyTheEscapeKey
 
-    override fun shouldEnforceCharBasedInput(): Boolean = true
+    override fun shouldEnforceCharBasedInput(): Boolean =
+        TermuxAppSharedProperties.init(context).shouldEnforceCharBasedInput()
+
+    override fun shouldUseImeComposing(): Boolean = imeComposingProvider()
     override fun shouldUseCtrlSpaceWorkaround(): Boolean = false
     override fun isTerminalViewSelected(): Boolean = isSelectedProvider()
     override fun copyModeChanged(copyMode: Boolean) = Unit

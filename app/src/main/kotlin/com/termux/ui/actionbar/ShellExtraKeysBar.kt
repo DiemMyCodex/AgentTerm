@@ -1,6 +1,9 @@
 package com.termux.ui.actionbar
 
 import android.content.Context
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.StateListDrawable
 import android.util.TypedValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -33,7 +36,29 @@ import com.termux.ui.terminal.TerminalViewportHolder
 import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
 import com.termux.ui.theme.chromeBorder
-import com.termux.ui.theme.chromeFill
+import com.termux.ui.theme.glassChromeBar
+
+private fun buildKeyBackground(
+    fillArgb: Int,
+    pressedArgb: Int,
+    rimArgb: Int,
+    radiusPx: Float,
+    strokePx: Int,
+    insetPx: Int
+): InsetDrawable {
+    fun pill(bg: Int): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = radiusPx
+        setColor(bg)
+        setStroke(strokePx, rimArgb)
+    }
+    val states = StateListDrawable().apply {
+        addState(intArrayOf(android.R.attr.state_pressed), pill(pressedArgb))
+        addState(intArrayOf(android.R.attr.state_selected), pill(pressedArgb))
+        addState(intArrayOf(), pill(fillArgb))
+    }
+    return InsetDrawable(states, insetPx)
+}
 
 private fun loadExtraKeysInfo(context: Context): ExtraKeysInfo {
     val props = TermuxAppSharedProperties.init(context)
@@ -83,6 +108,11 @@ fun ShellExtraKeysBar(
         TermuxAppSharedProperties.init(context).shouldExtraKeysTextBeAllCaps()
     }
 
+    val radiusPx = with(density) { (if (glass.isGlass) 10.dp else 6.dp).toPx() }
+    val rimArgb = (if (glass.isGlass) Tokens.glassThinRim else Tokens.hairline).toArgb()
+    val strokePx = with(density) { (if (glass.isGlass) 1.dp else stroke).roundToPx().coerceAtLeast(1) }
+    val insetPx = with(density) { 2.dp.roundToPx() }
+
     DisposableEffect(Unit) {
         onDispose { viewportHolder.extraKeysView = null }
     }
@@ -90,7 +120,7 @@ fun ShellExtraKeysBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(glass.chromeFill())
+            .glassChromeBar(glass)
     ) {
         Box(
             modifier = Modifier
@@ -132,7 +162,14 @@ fun ShellExtraKeysBar(
                         view.reload(info, heightPx)
                         for (i in 0 until view.childCount) {
                             view.getChildAt(i)?.let { child ->
-                                child.setBackgroundColor(buttonBg)
+                                child.background = buildKeyBackground(
+                                    fillArgb = buttonBg,
+                                    pressedArgb = activeBg,
+                                    rimArgb = rimArgb,
+                                    radiusPx = radiusPx,
+                                    strokePx = strokePx,
+                                    insetPx = insetPx
+                                )
                                 if (child is android.widget.TextView) {
                                     child.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                                 }

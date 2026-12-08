@@ -1,6 +1,5 @@
 package com.termux.ui.sheets
 
-import android.app.Activity
 import android.content.Context
 import android.provider.Settings
 import android.view.WindowManager
@@ -12,7 +11,6 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -33,8 +31,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -44,13 +43,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import com.termux.state.GlassMode
 import com.termux.ui.theme.AgentTypography
 import com.termux.ui.theme.GlassWindowBlur
@@ -83,20 +88,6 @@ fun SheetScaffold(
     val scope = rememberCoroutineScope()
     val animate = remember(context) { isAnimatorEnabled(context) }
 
-    DisposableEffect(context, glass.effectiveMode) {
-        val activity = context as? Activity
-        GlassWindowBlur.applySheetBlur(activity, enabled = glass.effectiveMode == GlassMode.On)
-        onDispose { GlassWindowBlur.applySheetBlur(activity, enabled = false) }
-    }
-
-    if (secureWindow) {
-        DisposableEffect(context) {
-            val activity = context as? Activity
-            activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
-        }
-    }
-
     val progress = remember { Animatable(if (animate) 0f else 1f) }
     val dragOffsetPx = remember { Animatable(0f) }
     var sheetHeightPx by remember { mutableIntStateOf(0) }
@@ -118,91 +109,117 @@ fun SheetScaffold(
         }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val maxSheetHeight = maxHeight * 0.85f
-        val fallbackOffsetPx = with(density) { 420.dp.toPx() }
-        val stroke = Tokens.hairlineWidth(density)
-        val topRadius = glass.sheetTopRadius()
-        val sheetShape = RoundedCornerShape(topStart = topRadius, topEnd = topRadius)
+    Dialog(
+        onDismissRequest = dismissAnimated,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            GlassWindowBlur.applyDialogBlur(
+                window = dialogWindow,
+                context = context,
+                enabled = glass.effectiveMode == GlassMode.On,
+                secureWindow = secureWindow
+            )
+        }
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    val hiddenRatio = if (sheetHeightPx > 0) {
-                        (dragOffsetPx.value / sheetHeightPx.toFloat()).coerceIn(0f, 1f)
-                    } else {
-                        0f
-                    }
-                    val scrimAlpha = (progress.value * (1f - hiddenRatio * 0.6f)).coerceIn(0f, 1f)
-                    drawRect(Tokens.scrim.copy(alpha = Tokens.scrim.alpha * scrimAlpha))
-                }
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = dismissAnimated
-                )
-        )
+        CompositionLocalProvider(LocalGlassTheme provides glass) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val maxSheetHeight = maxHeight * 0.85f
+                val fallbackOffsetPx = with(density) { 420.dp.toPx() }
+                val stroke = Tokens.hairlineWidth(density)
+                val topRadius = glass.sheetTopRadius()
+                val sheetShape = RoundedCornerShape(topStart = topRadius, topEnd = topRadius)
 
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .heightIn(max = maxSheetHeight)
-                .onSizeChanged { sheetHeightPx = it.height }
-                .graphicsLayer {
-                    val travelPx = if (sheetHeightPx > 0) sheetHeightPx.toFloat() else fallbackOffsetPx
-                    translationY = (1f - progress.value) * travelPx + dragOffsetPx.value
-                    alpha = (0.90f + 0.10f * progress.value).coerceIn(0f, 1f)
-                }
-                .glassThickSurface(glass = glass, shape = sheetShape, solidStroke = stroke)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
-                .pointerInput(animate) {
-                    detectVerticalDragGestures(
-                        onVerticalDrag = { _, dragAmount ->
-                            scope.launch {
-                                dragOffsetPx.snapTo((dragOffsetPx.value + dragAmount).coerceAtLeast(0f))
-                            }
-                        },
-                        onDragEnd = {
-                            if (dragOffsetPx.value > 140f) {
-                                dismissAnimated()
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawBehind {
+                            val hiddenRatio = if (sheetHeightPx > 0) {
+                                (dragOffsetPx.value / sheetHeightPx.toFloat()).coerceIn(0f, 1f)
                             } else {
-                                scope.launch {
-                                    if (animate) {
-                                        dragOffsetPx.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 520f))
+                                0f
+                            }
+                            val scrimAlpha = (progress.value * (1f - hiddenRatio * 0.6f)).coerceIn(0f, 1f)
+                            val topAreaHeight = if (glass.windowBlurActive && sheetHeightPx > 0) {
+                                (size.height - sheetHeightPx.toFloat() + topRadius.toPx()).coerceAtLeast(0f)
+                            } else {
+                                size.height
+                            }
+                            drawRect(
+                                color = Tokens.scrim.copy(alpha = Tokens.scrim.alpha * scrimAlpha),
+                                topLeft = Offset.Zero,
+                                size = Size(size.width, topAreaHeight)
+                            )
+                        }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = dismissAnimated
+                        )
+                )
+
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .heightIn(max = maxSheetHeight)
+                        .onSizeChanged { sheetHeightPx = it.height }
+                        .graphicsLayer {
+                            val travelPx = if (sheetHeightPx > 0) sheetHeightPx.toFloat() else fallbackOffsetPx
+                            translationY = (1f - progress.value) * travelPx + dragOffsetPx.value
+                            alpha = (0.92f + 0.08f * progress.value).coerceIn(0f, 1f)
+                        }
+                        .glassThickSurface(glass = glass, shape = sheetShape, solidStroke = stroke)
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
+                        .pointerInput(animate) {
+                            detectVerticalDragGestures(
+                                onVerticalDrag = { _, dragAmount ->
+                                    scope.launch {
+                                        dragOffsetPx.snapTo((dragOffsetPx.value + dragAmount).coerceAtLeast(0f))
+                                    }
+                                },
+                                onDragEnd = {
+                                    if (dragOffsetPx.value > 140f) {
+                                        dismissAnimated()
                                     } else {
-                                        dragOffsetPx.snapTo(0f)
+                                        scope.launch {
+                                            if (animate) {
+                                                dragOffsetPx.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 520f))
+                                            } else {
+                                                dragOffsetPx.snapTo(0f)
+                                            }
+                                        }
+                                    }
+                                },
+                                onDragCancel = {
+                                    scope.launch {
+                                        if (animate) {
+                                            dragOffsetPx.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 520f))
+                                        } else {
+                                            dragOffsetPx.snapTo(0f)
+                                        }
                                     }
                                 }
-                            }
-                        },
-                        onDragCancel = {
-                            scope.launch {
-                                if (animate) {
-                                    dragOffsetPx.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 520f))
-                                } else {
-                                    dragOffsetPx.snapTo(0f)
-                                }
-                            }
+                            )
                         }
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(horizontal = Tokens.space16, vertical = Tokens.space8)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .padding(bottom = Tokens.space12)
+                            .width(Tokens.sheetHandleWidth)
+                            .height(Tokens.sheetHandleHeight)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(Tokens.handle)
                     )
+                    content(dismissAnimated)
+                    Spacer(modifier = Modifier.height(Tokens.space8))
                 }
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(horizontal = Tokens.space16, vertical = Tokens.space8)
-        ) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(bottom = Tokens.space12)
-                    .width(Tokens.sheetHandleWidth)
-                    .height(Tokens.sheetHandleHeight)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Tokens.handle)
-            )
-            content(dismissAnimated)
-            Spacer(modifier = Modifier.height(Tokens.space8))
+            }
         }
     }
 }

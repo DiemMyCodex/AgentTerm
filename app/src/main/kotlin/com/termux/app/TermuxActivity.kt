@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.termux.shared.termux.TermuxConstants
 import com.termux.state.AttachKind
 import com.termux.state.GlassSettingsStore
+import com.termux.state.PtySpawner
 import com.termux.state.SessionViewModel
 import com.termux.ui.AgentTermScreen
 import com.termux.ui.terminal.ImeInsets
@@ -112,6 +113,7 @@ class TermuxActivity : ComponentActivity() {
                     onQuickLaunchShell = viewModel::launchShellQuick,
                     onOpenVault = viewModel::openVault,
                     onSelectGlassMode = viewModel::setGlassMode,
+                    onToggleImeComposing = viewModel::setImeComposingEnabled,
                     onOpenPreview = viewModel::openPreview,
                     onDismissSheet = viewModel::dismissSheet,
                     onPickProjectFolder = { folderPickerLauncher.launch(null) },
@@ -127,8 +129,10 @@ class TermuxActivity : ComponentActivity() {
                     onSendEscape = { viewModel.sendRaw("\u001b") },
                     onSendTab = { viewModel.sendRaw("\t") },
                     onSendCtrlC = { viewModel.sendRaw("\u0003") },
-                    onSendUp = { viewModel.sendArrow(up = true) },
-                    onSendDown = { viewModel.sendArrow(up = false) },
+                    onSendUp = { viewModel.sendArrow(PtySpawner.ArrowDirection.Up) },
+                    onSendDown = { viewModel.sendArrow(PtySpawner.ArrowDirection.Down) },
+                    onSendLeft = { viewModel.sendArrow(PtySpawner.ArrowDirection.Left) },
+                    onSendRight = { viewModel.sendArrow(PtySpawner.ArrowDirection.Right) },
                     onSendSlash = { viewModel.sendRaw("/") },
                     onPaste = viewModel::pasteClipboard,
                     onRetryVaultLoad = viewModel::loadVault,

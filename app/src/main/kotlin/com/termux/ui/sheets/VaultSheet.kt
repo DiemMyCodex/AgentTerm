@@ -1,6 +1,5 @@
 package com.termux.ui.sheets
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -48,6 +46,8 @@ fun VaultSheet(
     state: VaultScreenState,
     glassMode: GlassMode,
     onSelectGlassMode: (GlassMode) -> Unit,
+    imeComposingEnabled: Boolean = true,
+    onToggleImeComposing: (Boolean) -> Unit = {},
     onRetryLoad: () -> Unit,
     onTestProfile: (VaultProfileUi) -> Unit,
     onSaveProfile: (id: String?, name: String, baseUrl: String, apiKey: String) -> Unit,
@@ -144,31 +144,49 @@ fun VaultSheet(
 
             if (!isCreating && editingProfile == null) {
                 Spacer(modifier = Modifier.height(Tokens.space4))
-                GlassModeSelector(selected = glassMode, onSelect = onSelectGlassMode)
+                OptionRowSelector(
+                    title = stringResource(R.string.vault_glass_section),
+                    options = listOf(
+                        GlassMode.On to stringResource(R.string.glass_on),
+                        GlassMode.Reduced to stringResource(R.string.glass_reduced),
+                        GlassMode.Off to stringResource(R.string.glass_off)
+                    ),
+                    selected = glassMode,
+                    onSelect = onSelectGlassMode
+                )
+                OptionRowSelector(
+                    title = stringResource(R.string.vault_ime_section),
+                    options = listOf(
+                        true to stringResource(R.string.ime_telex_on),
+                        false to stringResource(R.string.ime_raw_off)
+                    ),
+                    selected = imeComposingEnabled,
+                    onSelect = onToggleImeComposing
+                )
             }
         }
     }
 }
 
 @Composable
-private fun GlassModeSelector(selected: GlassMode, onSelect: (GlassMode) -> Unit) {
+private fun <T> OptionRowSelector(
+    title: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit
+) {
     val glass = LocalGlassTheme.current
     val stroke = Tokens.hairlineWidth(LocalDensity.current)
     val chipShape = RoundedCornerShape(glass.chipRadius())
     Column(verticalArrangement = Arrangement.spacedBy(Tokens.space8)) {
         Text(
-            text = stringResource(R.string.vault_glass_section),
+            text = title,
             style = AgentTypography.caption,
             color = Tokens.textTertiary
         )
         Row(horizontalArrangement = Arrangement.spacedBy(Tokens.space8)) {
-            GlassMode.entries.forEach { mode ->
-                val label = when (mode) {
-                    GlassMode.On -> stringResource(R.string.glass_on)
-                    GlassMode.Reduced -> stringResource(R.string.glass_reduced)
-                    GlassMode.Off -> stringResource(R.string.glass_off)
-                }
-                val isSelected = selected == mode
+            options.forEach { (value, label) ->
+                val isSelected = selected == value
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -178,7 +196,7 @@ private fun GlassModeSelector(selected: GlassMode, onSelect: (GlassMode) -> Unit
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             role = Role.RadioButton,
-                            onClick = { onSelect(mode) }
+                            onClick = { onSelect(value) }
                         )
                         .padding(horizontal = Tokens.space8),
                     contentAlignment = Alignment.Center

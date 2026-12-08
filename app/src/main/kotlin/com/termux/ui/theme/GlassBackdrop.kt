@@ -46,6 +46,7 @@ object GlassBackdropRenderer {
         drawBlob(canvas, paint, w * 0.20f, h * 0.12f, ref * 0.55f, Tokens.backdropBlobBlue.toArgb())
         drawBlob(canvas, paint, w * 0.85f, h * 0.35f, ref * 0.45f, Tokens.backdropBlobCyan.toArgb())
         drawBlob(canvas, paint, w * 0.30f, h * 0.85f, ref * 0.60f, Tokens.backdropBlobViolet.toArgb())
+        applyFrostedMicroGrain(bmp)
 
         val image = bmp.asImageBitmap()
         cachedKey = key
@@ -71,6 +72,28 @@ object GlassBackdropRenderer {
             Shader.TileMode.CLAMP
         )
         canvas.drawCircle(cx, cy, radius, paint)
+    }
+
+    private fun applyFrostedMicroGrain(bmp: Bitmap) {
+        val w = bmp.width
+        val h = bmp.height
+        val pixels = IntArray(w * h)
+        bmp.getPixels(pixels, 0, w, 0, 0, w, h)
+        var seed = 0x51F3A92D
+        for (i in pixels.indices) {
+            seed = seed * 1664525 + 1013904223
+            val delta = ((seed ushr 29) and 3) - 1
+            if (delta == 0) continue
+            val c = pixels[i]
+            val r = ((c shr 16) and 0xFF) + delta
+            val g = ((c shr 8) and 0xFF) + delta
+            val b = (c and 0xFF) + delta
+            pixels[i] = (0xFF shl 24) or
+                (r.coerceIn(0, 255) shl 16) or
+                (g.coerceIn(0, 255) shl 8) or
+                b.coerceIn(0, 255)
+        }
+        bmp.setPixels(pixels, 0, w, 0, 0, w, h)
     }
 }
 

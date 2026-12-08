@@ -5,7 +5,7 @@ import androidx.compose.runtime.Immutable
 enum class Agent(val command: String, val labelResName: String) {
     OpenCode("opencode", "agent_opencode"),
     ClaudeCode("claude", "agent_claude_code"),
-    Agy("agy", "agent_agy")
+    Gemini("gemini", "agent_gemini")
 }
 
 sealed interface PtyState {

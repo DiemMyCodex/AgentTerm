@@ -103,7 +103,7 @@ fun ActionStatusBanner(
             val agentName = when (banner.agent) {
                 Agent.OpenCode -> stringResource(R.string.agent_opencode)
                 Agent.ClaudeCode -> stringResource(R.string.agent_claude_code)
-                Agent.Agy -> stringResource(R.string.agent_agy)
+                Agent.Gemini -> stringResource(R.string.agent_gemini)
             }
             BannerContainer(
                 dotColor = Tokens.statusDead,

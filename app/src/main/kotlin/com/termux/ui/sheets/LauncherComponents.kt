@@ -52,7 +52,7 @@ fun AgentOptionRow(agent: Agent, selected: Boolean, stroke: Dp, onClick: () -> U
     val title = when (agent) {
         Agent.OpenCode -> stringResource(R.string.agent_opencode)
         Agent.ClaudeCode -> stringResource(R.string.agent_claude_code)
-        Agent.Agy -> stringResource(R.string.agent_agy)
+        Agent.Gemini -> stringResource(R.string.agent_gemini)
     }
     val borderWidth = if (selected) 1.dp else stroke
     val borderColor = if (selected) Tokens.accent else Tokens.hairline

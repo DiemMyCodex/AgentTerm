@@ -19,7 +19,7 @@ object AttachInsertFormat {
             Mode.RawPath -> cleanPath
             Mode.AgentAware -> when (agent) {
                 Agent.OpenCode -> "@$cleanPath"
-                Agent.ClaudeCode, Agent.Agy -> cleanPath
+                Agent.ClaudeCode, Agent.Gemini -> cleanPath
             }
         }
         return "$body "

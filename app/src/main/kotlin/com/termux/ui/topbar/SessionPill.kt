@@ -58,7 +58,8 @@ fun SessionPill(
     active: Boolean,
     onSelect: () -> Unit,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    index: Int = 1
 ) {
     val context = LocalContext.current
     val glass = LocalGlassTheme.current
@@ -138,8 +139,12 @@ fun SessionPill(
                 )
                 Spacer(modifier = Modifier.width(Tokens.space8))
                 Text(
-                    text = agentLabel,
-                    style = AgentTypography.label,
+                    text = if (active) agentLabel else "$agentLabel $index",
+                    style = if (active) {
+                        AgentTypography.label
+                    } else {
+                        AgentTypography.label.copy(fontFeatureSettings = "tnum")
+                    },
                     color = if (active) Tokens.textPrimary else Tokens.textSecondary,
                     maxLines = 1
                 )

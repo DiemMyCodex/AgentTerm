@@ -16,6 +16,7 @@ import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.util.AttributeSet;
+import android.util.Log;
 import android.view.ActionMode;
 import android.view.HapticFeedbackConstants;
 import android.view.InputDevice;
@@ -47,6 +48,20 @@ public final class TerminalView extends View {
 
     /** Log terminal view key and IME events. */
     private static boolean TERMINAL_VIEW_KEY_LOGGING_ENABLED = false;
+
+    private static final boolean AT_IME_LOGGING = true;
+
+    private static final String AT_IME_TAG = "AT_IME";
+
+    private static String toHex(CharSequence text) {
+        StringBuilder builder = new StringBuilder(text.length() * 2);
+        for (int i = 0; i < text.length(); i++) {
+            int value = text.charAt(i);
+            if (value < 16) builder.append('0');
+            builder.append(Integer.toHexString(value));
+        }
+        return builder.toString();
+    }
 
     /** The currently displayed terminal session, whose emulator is {@link #mEmulator}. */
     public TerminalSession mTermSession;
@@ -345,6 +360,10 @@ public final class TerminalView extends View {
         // Note that IME_ACTION_NONE cannot be used as that makes it impossible to input newlines using the on-screen
         // keyboard on Android TV (see https://github.com/termux/termux-app/issues/221).
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN;
+        if (AT_IME_LOGGING) {
+            Log.d(AT_IME_TAG, "onCreateInputConnection inputType=0x" + Integer.toHexString(outAttrs.inputType)
+                + " imeOptions=0x" + Integer.toHexString(outAttrs.imeOptions));
+        }
 
         return new BaseInputConnection(this, true) {
 
@@ -352,6 +371,9 @@ public final class TerminalView extends View {
             public boolean setComposingText(CharSequence text, int newCursorPosition) {
                 if (TERMINAL_VIEW_KEY_LOGGING_ENABLED) {
                     mClient.logInfo(LOG_TAG, "IME: setComposingText(\"" + text + "\", " + newCursorPosition + ")");
+                }
+                if (AT_IME_LOGGING) {
+                    Log.d(AT_IME_TAG, "setComposingText(\"" + text + "\") editable=" + getEditable());
                 }
                 super.setComposingText(text, newCursorPosition);
                 if (mEmulator == null) return true;
@@ -362,8 +384,24 @@ public final class TerminalView extends View {
             }
 
             @Override
+            public boolean sendKeyEvent(KeyEvent event) {
+                if (AT_IME_LOGGING) {
+                    Log.d(AT_IME_TAG, "sendKeyEvent(" + event + ") composing=" + mComposingTracker.getComposingText());
+                }
+                Editable current = getEditable();
+                if (current != null && !mComposingTracker.getComposingText().isEmpty()) {
+                    mComposingTracker.reset();
+                    current.clear();
+                }
+                return super.sendKeyEvent(event);
+            }
+
+            @Override
             public boolean finishComposingText() {
                 if (TERMINAL_VIEW_KEY_LOGGING_ENABLED) mClient.logInfo(LOG_TAG, "IME: finishComposingText()");
+                if (AT_IME_LOGGING) {
+                    Log.d(AT_IME_TAG, "finishComposingText() editable=" + getEditable());
+                }
                 super.finishComposingText();
 
                 Editable content = getEditable();
@@ -380,6 +418,9 @@ public final class TerminalView extends View {
             public boolean commitText(CharSequence text, int newCursorPosition) {
                 if (TERMINAL_VIEW_KEY_LOGGING_ENABLED) {
                     mClient.logInfo(LOG_TAG, "IME: commitText(\"" + text + "\", " + newCursorPosition + ")");
+                }
+                if (AT_IME_LOGGING) {
+                    Log.d(AT_IME_TAG, "commitText(\"" + text + "\") editable=" + getEditable());
                 }
                 super.commitText(text, newCursorPosition);
 
@@ -399,6 +440,9 @@ public final class TerminalView extends View {
             public boolean deleteSurroundingText(int leftLength, int rightLength) {
                 if (TERMINAL_VIEW_KEY_LOGGING_ENABLED) {
                     mClient.logInfo(LOG_TAG, "IME: deleteSurroundingText(" + leftLength + ", " + rightLength + ")");
+                }
+                if (AT_IME_LOGGING) {
+                    Log.d(AT_IME_TAG, "deleteSurroundingText(" + leftLength + ", " + rightLength + ")");
                 }
                 if (mEmulator != null) {
                     stopTextSelectionMode();
@@ -425,6 +469,9 @@ public final class TerminalView extends View {
 
             void sendTextToTerminal(CharSequence text) {
                 stopTextSelectionMode();
+                if (AT_IME_LOGGING) {
+                    Log.d(AT_IME_TAG, "PTY append=\"" + text + "\" hex=" + toHex(text));
+                }
                 final int textLengthInChars = text.length();
                 for (int i = 0; i < textLengthInChars; i++) {
                     char firstChar = text.charAt(i);
@@ -911,27 +958,7 @@ public final class TerminalView extends View {
         if (mClient.onCodePoint(codePoint, controlDown, mTermSession)) return;
 
         if (controlDown) {
-            if (codePoint >= 'a' && codePoint <= 'z') {
-                codePoint = codePoint - 'a' + 1;
-            } else if (codePoint >= 'A' && codePoint <= 'Z') {
-                codePoint = codePoint - 'A' + 1;
-            } else if (codePoint == ' ' || codePoint == '2') {
-                codePoint = 0;
-            } else if (codePoint == '[' || codePoint == '3') {
-                codePoint = 27; // ^[ (Esc)
-            } else if (codePoint == '\\' || codePoint == '4') {
-                codePoint = 28;
-            } else if (codePoint == ']' || codePoint == '5') {
-                codePoint = 29;
-            } else if (codePoint == '^' || codePoint == '6') {
-                codePoint = 30; // control-^
-            } else if (codePoint == '_' || codePoint == '7' || codePoint == '/') {
-                // "Ctrl-/ sends 0x1f which is equivalent of Ctrl-_ since the days of VT102"
-                // - http://apple.stackexchange.com/questions/24261/how-do-i-send-c-that-is-control-slash-to-the-terminal
-                codePoint = 31;
-            } else if (codePoint == '8') {
-                codePoint = 127; // DEL
-            }
+            codePoint = ControlCharMapper.applyCtrl(codePoint);
         }
 
         if (codePoint > -1) {

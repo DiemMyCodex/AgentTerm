@@ -15,6 +15,7 @@ import com.termux.state.Agent
 import com.termux.state.AppUiState
 import com.termux.state.AttachmentUi
 import com.termux.state.GlassMode
+import com.termux.state.PtySpawner
 import com.termux.state.SheetState
 import com.termux.state.VaultProfileUi
 import com.termux.terminal.TerminalSession
@@ -166,12 +167,23 @@ fun AgentTermScreen(
                             onSendEscape = onSendEscape,
                             onSendTab = onSendTab,
                             onSendCtrlC = onSendCtrlC,
-                            onSendUp = onSendUp,
-                            onSendDown = onSendDown,
-                            onSendLeft = onSendLeft,
-                            onSendRight = onSendRight,
-                            onSendSlash = onSendSlash,
-                            onPaste = onPaste
+                            onSendUp = {
+                                viewportHolder.sendArrow(PtySpawner.ArrowDirection.Up) { onSendUp() }
+                            },
+                            onSendDown = {
+                                viewportHolder.sendArrow(PtySpawner.ArrowDirection.Down) { onSendDown() }
+                            },
+                            onSendLeft = {
+                                viewportHolder.sendArrow(PtySpawner.ArrowDirection.Left) { onSendLeft() }
+                            },
+                            onSendRight = {
+                                viewportHolder.sendArrow(PtySpawner.ArrowDirection.Right) { onSendRight() }
+                            },
+                            onSendSlash = { viewportHolder.sendSlash { onSendSlash() } },
+                            onPaste = onPaste,
+                            ctrlMode = viewportHolder.ctrlKeys.mode,
+                            onCtrlTap = viewportHolder.ctrlKeys::tap,
+                            onCtrlLongPress = viewportHolder.ctrlKeys::longPress
                         )
                     }
                 }

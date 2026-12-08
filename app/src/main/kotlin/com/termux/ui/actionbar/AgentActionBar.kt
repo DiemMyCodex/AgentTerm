@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.state.AttachKind
+import com.termux.state.CtrlMode
 import com.termux.ui.attach.AttachButton
 import com.termux.ui.icons.Lucide
 import com.termux.ui.theme.LocalGlassTheme
@@ -42,8 +43,10 @@ private data class KeySpec(
     val label: String? = null,
     val icon: ImageVector? = null,
     val description: String,
-    val repeatable: Boolean = false,
-    val onAction: () -> Unit
+    val onAction: () -> Unit,
+    val onLongPressAction: (() -> Unit)? = null,
+    val holdHint: String? = null,
+    val isCtrl: Boolean = false
 )
 
 @Composable
@@ -61,7 +64,10 @@ fun AgentActionBar(
     onSendRight: () -> Unit = {},
     onSendSlash: () -> Unit,
     onPaste: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    ctrlMode: CtrlMode = CtrlMode.Off,
+    onCtrlTap: () -> Unit = {},
+    onCtrlLongPress: () -> Unit = {}
 ) {
     val density = LocalDensity.current
     val glass = LocalGlassTheme.current
@@ -70,37 +76,43 @@ fun AgentActionBar(
 
     val escLabel = stringResource(R.string.action_esc)
     val tabLabel = stringResource(R.string.action_tab)
+    val ctrlLabel = stringResource(R.string.action_ctrl)
     val ctrlCLabel = stringResource(R.string.action_ctrl_c)
     val slashLabel = stringResource(R.string.action_slash)
+    val leftHint = stringResource(R.string.hold_hint_left)
+    val rightHint = stringResource(R.string.hold_hint_right)
     val keys = listOf(
         KeySpec("esc", label = escLabel, description = escLabel, onAction = onSendEscape),
         KeySpec("tab", label = tabLabel, description = tabLabel, onAction = onSendTab),
+        KeySpec(
+            "ctrl",
+            label = ctrlLabel,
+            description = stringResource(R.string.cd_ctrl),
+            onAction = onCtrlTap,
+            onLongPressAction = onCtrlLongPress,
+            isCtrl = true
+        ),
         KeySpec("ctrl_c", label = ctrlCLabel, description = ctrlCLabel, onAction = onSendCtrlC),
         KeySpec(
-            "left",
-            icon = Lucide.ArrowLeft,
-            description = stringResource(R.string.cd_arrow_left),
-            repeatable = true,
-            onAction = onSendLeft
+            "up",
+            icon = Lucide.ArrowUp,
+            description = stringResource(R.string.cd_arrow_up),
+            onAction = onSendUp,
+            onLongPressAction = onSendLeft,
+            holdHint = leftHint
         ),
-        KeySpec("up", icon = Lucide.ArrowUp, description = stringResource(R.string.cd_arrow_up), repeatable = true, onAction = onSendUp),
         KeySpec(
             "down",
             icon = Lucide.ArrowDown,
             description = stringResource(R.string.cd_arrow_down),
-            repeatable = true,
-            onAction = onSendDown
+            onAction = onSendDown,
+            onLongPressAction = onSendRight,
+            holdHint = rightHint
         ),
-        KeySpec(
-            "right",
-            icon = Lucide.ArrowRight,
-            description = stringResource(R.string.cd_arrow_right),
-            repeatable = true,
-            onAction = onSendRight
-        ),
-        KeySpec("paste", icon = Lucide.ClipboardPaste, description = stringResource(R.string.cd_paste), onAction = onPaste),
-        KeySpec("slash", label = slashLabel, description = slashLabel, onAction = onSendSlash)
+        KeySpec("slash", label = slashLabel, description = slashLabel, onAction = onSendSlash),
+        KeySpec("paste", icon = Lucide.ClipboardPaste, description = stringResource(R.string.cd_paste), onAction = onPaste)
     )
+    val fitWidth = Tokens.actionKeyMin * (keys.size + 1) + Tokens.space4 * 2
 
     Column(
         modifier = modifier
@@ -120,7 +132,7 @@ fun AgentActionBar(
                 .height(Tokens.actionBarHeight),
             contentAlignment = Alignment.Center
         ) {
-            val useScrollable = maxWidth < 456.dp || fontScale > 1.15f
+            val useScrollable = maxWidth < fitWidth || fontScale > 1.15f
             if (useScrollable) {
                 val keyModifier = Modifier.width(Tokens.actionKeyMin)
                 LazyRow(
@@ -128,7 +140,7 @@ fun AgentActionBar(
                         .fillMaxWidth()
                         .testTag("agent_action_bar_scroll")
                         .rightEdgeFade(),
-                    contentPadding = PaddingValues(horizontal = Tokens.space8),
+                    contentPadding = PaddingValues(horizontal = Tokens.space4),
                     horizontalArrangement = Arrangement.spacedBy(0.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -147,8 +159,10 @@ fun AgentActionBar(
                             icon = spec.icon,
                             description = spec.description,
                             enabled = hasActiveSession,
-                            repeatable = spec.repeatable,
                             onAction = spec.onAction,
+                            onLongPressAction = spec.onLongPressAction,
+                            holdHint = spec.holdHint,
+                            emphasis = emphasisFor(spec, ctrlMode),
                             modifier = keyModifier
                         )
                     }
@@ -157,7 +171,7 @@ fun AgentActionBar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = Tokens.space8),
+                        .padding(horizontal = Tokens.space4),
                     horizontalArrangement = Arrangement.spacedBy(0.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -174,8 +188,10 @@ fun AgentActionBar(
                             icon = spec.icon,
                             description = spec.description,
                             enabled = hasActiveSession,
-                            repeatable = spec.repeatable,
                             onAction = spec.onAction,
+                            onLongPressAction = spec.onLongPressAction,
+                            holdHint = spec.holdHint,
+                            emphasis = emphasisFor(spec, ctrlMode),
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -183,6 +199,13 @@ fun AgentActionBar(
             }
         }
     }
+}
+
+private fun emphasisFor(spec: KeySpec, ctrlMode: CtrlMode): KeyEmphasis = when {
+    !spec.isCtrl -> KeyEmphasis.None
+    ctrlMode == CtrlMode.Once -> KeyEmphasis.Latched
+    ctrlMode == CtrlMode.Locked -> KeyEmphasis.Locked
+    else -> KeyEmphasis.None
 }
 
 private fun Modifier.rightEdgeFade(): Modifier = this

@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.termux.R
+import com.termux.state.Agent
 import com.termux.state.SessionUi
 import com.termux.ui.icons.Lucide
 import com.termux.ui.theme.AgentTypography
@@ -60,6 +61,14 @@ fun TopBar(
     val stroke = Tokens.hairlineWidth(density)
     val newSessionDesc = stringResource(R.string.cd_new_session)
     val vaultDesc = stringResource(R.string.cd_open_vault)
+    val ordinals = remember(sessions) {
+        val seen = mutableMapOf<Agent, Int>()
+        sessions.associate { session ->
+            val next = (seen[session.agent] ?: 0) + 1
+            seen[session.agent] = next
+            session.id to next
+        }
+    }
 
     Column(
         modifier = modifier
@@ -87,7 +96,8 @@ fun TopBar(
                             session = session,
                             active = session.id == activeId,
                             onSelect = { onSelectSession(session.id) },
-                            onClose = { onCloseSession(session.id) }
+                            onClose = { onCloseSession(session.id) },
+                            index = ordinals[session.id] ?: 1
                         )
                     }
                 }

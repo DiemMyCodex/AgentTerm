@@ -251,8 +251,11 @@
     <string name="spawn_failed">Spawn failed: %1$s</string>
     <string name="action_esc">ESC</string>
     <string name="action_tab">TAB</string>
+    <string name="action_ctrl">CTRL</string>
     <string name="action_ctrl_c">^C</string>
     <string name="action_slash">/</string>
+    <string name="hold_hint_left">L</string>
+    <string name="hold_hint_right">R</string>
     <string name="cd_new_session">Launch new agent session</string>
     <string name="cd_open_vault">Open key vault</string>
     <string name="cd_attach_image">Attach image (long-press for file)</string>
@@ -261,6 +264,7 @@
     <string name="cd_arrow_down">Down arrow</string>
     <string name="cd_arrow_left">Left arrow</string>
     <string name="cd_arrow_right">Right arrow</string>
+    <string name="cd_ctrl">Control</string>
     <string name="cd_paste">Paste from clipboard</string>
     <string name="cd_remove_attachment">Remove attachment</string>
     <string name="cd_copy">Copy</string>

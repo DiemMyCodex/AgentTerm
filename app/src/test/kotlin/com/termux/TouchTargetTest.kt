@@ -1,6 +1,7 @@
 package com.termux
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasContentDescription
@@ -27,12 +28,17 @@ class TouchTargetTest {
 
     @Test
     @Config(sdk = [28], qualifiers = "w412dp-h915dp-xxhdpi")
-    fun phone412dpFixedActionBarMeetsMinimumTouchTargets() {
+    fun phone412dpFixedActionBarShowsAllKeysWithoutScroll() {
         renderChrome()
         assertTopBarAndLeadingKeys()
-        composeRule.onNodeWithContentDescription("Paste from clipboard")
-            .assertWidthIsAtLeast(44.dp)
-            .assertHeightIsAtLeast(48.dp)
+        composeRule.onNodeWithTag("agent_action_bar_scroll").assertDoesNotExist()
+        actionKeys().forEach { description ->
+            composeRule.onNodeWithContentDescription(description)
+                .assertWidthIsAtLeast(44.dp)
+                .assertHeightIsAtLeast(48.dp)
+        }
+        composeRule.onNodeWithContentDescription("Left arrow").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Right arrow").assertDoesNotExist()
     }
 
     @Test
@@ -45,7 +51,20 @@ class TouchTargetTest {
         composeRule.onNodeWithContentDescription("Paste from clipboard")
             .assertWidthIsAtLeast(44.dp)
             .assertHeightIsAtLeast(48.dp)
+        composeRule.onNodeWithContentDescription("Left arrow").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Right arrow").assertDoesNotExist()
     }
+
+    private fun actionKeys(): List<String> = listOf(
+        "ESC",
+        "TAB",
+        "Control",
+        "^C",
+        "Up arrow",
+        "Down arrow",
+        "/",
+        "Paste from clipboard"
+    )
 
     private fun renderChrome() {
         composeRule.setContent {

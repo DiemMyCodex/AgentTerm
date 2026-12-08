@@ -26,7 +26,9 @@ import com.termux.R
 import com.termux.shared.termux.extrakeys.ExtraKeysView
 import com.termux.state.Agent
 import com.termux.state.BannerState
+import com.termux.state.CtrlKeyController
 import com.termux.state.GlassSettingsStore
+import com.termux.state.PtySpawner
 import com.termux.state.PtyState
 import com.termux.state.SessionUi
 import com.termux.terminal.TerminalSession
@@ -43,6 +45,26 @@ class TerminalViewportHolder {
     var appliedFontPx: Int = -1
     var appliedImeComposing: Boolean? = null
     var onTap: () -> Unit = {}
+    val ctrlKeys = CtrlKeyController()
+
+    fun sendSlash(fallback: () -> Unit) {
+        val target = view
+        if (target == null) {
+            fallback()
+            return
+        }
+        val ctrl = ctrlKeys.readAndConsume()
+        target.inputCodePoint(TerminalView.KEY_EVENT_SOURCE_SOFT_KEYBOARD, '/'.code, ctrl, false)
+    }
+
+    fun sendArrow(direction: PtySpawner.ArrowDirection, fallback: () -> Unit) {
+        val session = view?.currentSession
+        if (session == null) {
+            fallback()
+            return
+        }
+        PtySpawner.sendArrow(session, direction, ctrlKeys.readAndConsume())
+    }
 }
 
 @Composable

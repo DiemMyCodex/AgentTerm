@@ -102,7 +102,8 @@ class AgentTerminalViewClient(
 
     override fun onLongPress(event: MotionEvent): Boolean = false
     override fun readControlKey(): Boolean =
-        virtualCtrlDown || holder.extraKeysView?.readSpecialButton(SpecialButton.CTRL, true) == true
+        virtualCtrlDown || holder.ctrlKeys.readAndConsume() ||
+            holder.extraKeysView?.readSpecialButton(SpecialButton.CTRL, true) == true
     override fun readAltKey(): Boolean =
         holder.extraKeysView?.readSpecialButton(SpecialButton.ALT, true) == true
     override fun readShiftKey(): Boolean =

@@ -32,8 +32,20 @@ class StorageProbeTest {
 
     @Test
     fun providesInstallCommandsForAllAgents() {
-        assertTrue(StorageProbe.installCommand(Agent.OpenCode).isNotBlank())
+        assertTrue(StorageProbe.installCommand(Agent.OpenCode).contains("glibc-repo"))
         assertTrue(StorageProbe.installCommand(Agent.ClaudeCode).isNotBlank())
         assertTrue(StorageProbe.installCommand(Agent.Agy).isNotBlank())
+    }
+
+    @Test
+    fun findsAgentBinaryInHomeBin() {
+        val home = tempFolder.newFolder("home")
+        val prefixBin = tempFolder.newFolder("prefix_bin")
+        val homeBin = File(home, "bin").apply { mkdirs() }
+        val bin = File(homeBin, "opencode").apply {
+            writeText("#!/bin/sh\n")
+            setExecutable(true)
+        }
+        assertTrue(StorageProbe.findAgentBinary(prefixBin.absolutePath, home.absolutePath, "opencode") == bin)
     }
 }

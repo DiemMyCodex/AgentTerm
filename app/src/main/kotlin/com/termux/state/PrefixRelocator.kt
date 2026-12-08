@@ -12,7 +12,7 @@ import java.io.IOException
 object PrefixRelocator {
     private const val PKG_OLD = "com.termux"
     private const val PKG_NEW = "com.aiterm"
-    private const val MARKER_FILE = "libexec/agentterm/.relocator_v1"
+    private const val MARKER_FILE = "libexec/agentterm/.relocator_v2"
 
     @Synchronized
     fun ensureInstalled(
@@ -54,7 +54,7 @@ object PrefixRelocator {
                 )
             }
         }
-        marker.writeText("v1\n")
+        marker.writeText("v2\n")
     }
 
     private fun writeTextExecutable(file: File, content: String, executable: Boolean) {
@@ -132,7 +132,7 @@ object PrefixRelocator {
         |    for s in preinst postinst prerm postrm config; do
         |        [ -f "${'$'}work/pkg/DEBIAN/${'$'}s" ] && chmod 0755 "${'$'}work/pkg/DEBIAN/${'$'}s"
         |    done
-        |    if ! dpkg-deb --root-owner-group -Zgzip -z1 -b "${'$'}work/pkg" "${'$'}work/out.deb" >/dev/null; then
+        |    if ! dpkg-deb --nocheck --root-owner-group -Zgzip -z1 -b "${'$'}work/pkg" "${'$'}work/out.deb" >/dev/null; then
         |        rm -rf "${'$'}work"; return 1
         |    fi
         |    mv -f "${'$'}work/out.deb" "${'$'}1"

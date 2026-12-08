@@ -15,10 +15,14 @@ class AgentShellEnvironment(
 
     override fun getEnvironment(currentPackageContext: Context, isFailSafe: Boolean): HashMap<String, String> {
         val env = super.getEnvironment(currentPackageContext, isFailSafe)
-        val localBin = "${TermuxConstants.TERMUX_HOME_DIR_PATH}/.local/bin"
-        val currentPath = env[ENV_PATH].orEmpty()
-        if (!currentPath.contains(localBin)) {
-            env[ENV_PATH] = if (currentPath.isEmpty()) localBin else "$localBin:$currentPath"
+        val extraBins = listOf(
+            "${TermuxConstants.TERMUX_HOME_DIR_PATH}/.local/bin",
+            "${TermuxConstants.TERMUX_HOME_DIR_PATH}/bin"
+        )
+        val currentParts = env[ENV_PATH].orEmpty().split(':').filter { it.isNotEmpty() }
+        val missing = extraBins.filterNot { it in currentParts }
+        if (missing.isNotEmpty()) {
+            env[ENV_PATH] = (missing + currentParts).joinToString(":")
         }
 
         if (profile != null) {

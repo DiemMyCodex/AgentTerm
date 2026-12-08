@@ -25,11 +25,14 @@ class PrefixRelocatorTest {
 
         val hook = File(prefix, "etc/apt/apt.conf.d/99agentterm-relocate")
         val script = File(prefix, "libexec/agentterm/relocate-debs")
+        val marker = File(prefix, "libexec/agentterm/.relocator_v2")
         assertTrue(hook.isFile)
         assertTrue(script.isFile)
+        assertTrue(marker.isFile)
         assertTrue(script.canExecute())
         assertTrue(hook.readText().contains("DPkg::Pre-Install-Pkgs"))
         assertTrue(script.readText().contains("NEW='com.aiterm'"))
+        assertTrue(script.readText().contains("dpkg-deb --nocheck --root-owner-group"))
         assertEquals("com.termux".length, "com.aiterm".length)
     }
 }

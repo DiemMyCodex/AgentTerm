@@ -36,14 +36,29 @@ object StorageProbe {
     fun findAgentBinary(prefixBinPath: String, homeDirPath: String, command: String): File? {
         val candidates = listOf(
             File("$homeDirPath/.local/bin", command),
+            File("$homeDirPath/bin", command),
             File(prefixBinPath, command)
         )
         return candidates.firstOrNull { it.isFile && it.canExecute() }
     }
 
-    fun installCommand(agent: Agent): String = when (agent) {
-        Agent.OpenCode -> "pkg upgrade -y && pkg install -y nodejs && npm install -g opencode-ai"
-        Agent.ClaudeCode -> "pkg upgrade -y && pkg install -y nodejs && npm install -g @anthropic-ai/claude-code"
-        Agent.Agy -> "pkg upgrade -y && pkg install -y nodejs && npm install -g @google/antigravity-cli"
+    fun installCommand(agent: Agent): String {
+        val mirror = "ln -sf \"\$PREFIX/etc/termux/mirrors/default\" \"\$PREFIX/etc/termux/chosen_mirrors\" && " +
+            "printf 'deb https://packages-cf.termux.dev/apt/termux-main stable main\\n' > \"\$PREFIX/etc/apt/sources.list\""
+        val upgrade = "apt update && apt full-upgrade -y " +
+            "-o Dpkg::Options::=\"--force-confdef\" -o Dpkg::Options::=\"--force-confold\""
+        return when (agent) {
+            Agent.OpenCode -> listOf(
+                mirror,
+                upgrade,
+                "apt install -y curl glibc-repo",
+                "apt update",
+                "apt install -y glibc",
+                "curl -fsSL https://raw.githubusercontent.com/rexroze/opencode-native-termux/main/install.sh | " +
+                    "OPENCODE_TERMUX_INSTALL_DIR=\"\$PREFIX/bin\" OPENCODE_TERMUX_NO_PATH=1 sh"
+            ).joinToString(" && ")
+            Agent.ClaudeCode -> "$mirror && $upgrade && apt install -y nodejs && npm install -g @anthropic-ai/claude-code"
+            Agent.Agy -> "$mirror && $upgrade && apt install -y nodejs && npm install -g @google/antigravity-cli"
+        }
     }
 }

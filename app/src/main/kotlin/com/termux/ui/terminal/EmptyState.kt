@@ -37,8 +37,10 @@ import com.termux.ui.sheets.isAnimatorEnabled
 import com.termux.ui.theme.AgentTypography
 import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
+import com.termux.ui.theme.breathingPulse
 import com.termux.ui.theme.chipRadius
 import com.termux.ui.theme.launchFill
+import com.termux.ui.theme.staggeredEntrance
 import com.termux.ui.theme.topHighlight
 
 @Composable
@@ -67,13 +69,17 @@ fun EmptyState(
             imageVector = Lucide.Terminal,
             contentDescription = null,
             tint = Tokens.textTertiary,
-            modifier = Modifier.size(40.dp)
+            modifier = Modifier
+                .size(40.dp)
+                .staggeredEntrance(index = 0, key = Unit)
+                .breathingPulse(active = true, minAlpha = 0.65f, maxScale = 1.06f)
         )
         Spacer(modifier = Modifier.height(Tokens.space12))
         Text(
             text = stringResource(R.string.empty_title),
             style = AgentTypography.title,
-            color = Tokens.textPrimary
+            color = Tokens.textPrimary,
+            modifier = Modifier.staggeredEntrance(index = 1, key = Unit)
         )
         Spacer(modifier = Modifier.height(Tokens.space4))
         Text(
@@ -81,7 +87,8 @@ fun EmptyState(
             style = AgentTypography.body,
             color = Tokens.textSecondary,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.staggeredEntrance(index = 2, key = Unit)
         )
         Spacer(modifier = Modifier.height(Tokens.space20))
         val glass = LocalGlassTheme.current
@@ -89,6 +96,7 @@ fun EmptyState(
         Box(
             modifier = Modifier
                 .height(Tokens.touchTargetMin)
+                .staggeredEntrance(index = 3, key = Unit)
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale

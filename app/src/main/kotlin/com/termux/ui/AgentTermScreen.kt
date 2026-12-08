@@ -56,6 +56,9 @@ fun AgentTermScreen(
     onLaunchAgent: (Agent, String, VaultProfileUi?) -> Unit,
     onRestartSession: () -> Unit,
     onGrantStorage: () -> Unit,
+    onFixBattery: () -> Unit = {},
+    onToggleKeepAlive: () -> Unit = {},
+    onOpenAppNetworkSettings: () -> Unit = {},
     onCopyInstallCommand: (String) -> Unit,
     onDismissBanner: () -> Unit,
     onPickImage: () -> Unit,
@@ -107,7 +110,14 @@ fun AgentTermScreen(
                     onCloseSession = onCloseSession,
                     onOpenLauncher = onOpenLauncher,
                     onOpenVault = onOpenVault,
-                    onQuickLaunchShell = onQuickLaunchShell
+                    onQuickLaunchShell = onQuickLaunchShell,
+                    keepAliveEnabled = state.keepAliveEnabled,
+                    wakeLockHeld = state.wakeLockHeld,
+                    batteryUnrestricted = state.batteryUnrestricted,
+                    onShieldClick = {
+                        if (state.keepAliveEnabled && !state.batteryUnrestricted) onFixBattery()
+                        else onOpenVault()
+                    }
                 )
 
                 TerminalViewport(
@@ -123,6 +133,7 @@ fun AgentTermScreen(
                     onLaunchAgent = onOpenLauncher,
                     onRestartSession = onRestartSession,
                     onGrantStorage = onGrantStorage,
+                    onFixBattery = onFixBattery,
                     onCopyInstallCommand = onCopyInstallCommand,
                     onDismissBanner = onDismissBanner,
                     onTerminalTapped = {},
@@ -204,7 +215,13 @@ fun AgentTermScreen(
                     VaultSheet(
                         state = state.vault,
                         glassMode = state.glassMode,
+                        keepAliveEnabled = state.keepAliveEnabled,
+                        wakeLockHeld = state.wakeLockHeld,
+                        batteryUnrestricted = state.batteryUnrestricted,
                         onSelectGlassMode = onSelectGlassMode,
+                        onToggleKeepAlive = onToggleKeepAlive,
+                        onFixBattery = onFixBattery,
+                        onOpenAppNetworkSettings = onOpenAppNetworkSettings,
                         onRetryLoad = onRetryVaultLoad,
                         onTestProfile = onTestVaultProfile,
                         onSaveProfile = onSaveVaultProfile,

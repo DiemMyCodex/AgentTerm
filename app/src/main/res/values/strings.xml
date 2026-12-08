@@ -307,5 +307,18 @@
     <string name="banner_agent_missing">%1$s not installed</string>
     <string name="action_copy_install">Copy install command</string>
     <string name="action_copied">Copied</string>
+    <string name="banner_battery_unrestricted">Battery restriction may drop background agents</string>
+    <string name="action_fix">Fix</string>
+    <string name="cd_keep_alive_shield">Background keep-alive status</string>
+    <string name="keep_alive_section">Background protection</string>
+    <string name="keep_alive_on">Auto Keep-Alive</string>
+    <string name="keep_alive_off">Off</string>
+    <string name="keep_alive_active">WakeLock + Wi-Fi lock active</string>
+    <string name="keep_alive_standby">Ready (activates on session start)</string>
+    <string name="keep_alive_disabled">WakeLock disabled</string>
+    <string name="keep_alive_battery_ok">Battery: Unrestricted</string>
+    <string name="keep_alive_battery_restricted">Battery: Restricted by system</string>
+    <string name="keep_alive_fix_battery">Unrestrict battery</string>
+    <string name="keep_alive_network_settings">App data &amp; ROM settings</string>
 
 </resources>

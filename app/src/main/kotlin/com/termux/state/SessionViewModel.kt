@@ -38,6 +38,7 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
     private var pendingLaunch: PendingLaunch? = null
     private var termuxService: TermuxService? = null
     private var bootstrapReady = false
+    private var dismissedBatteryBanner = false
 
     private val _uiState = MutableStateFlow(
         AppUiState(
@@ -45,6 +46,8 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
             homePath = homePath,
             glassMode = settingsStore.loadGlassMode(),
             isPowerSave = GlassSettingsStore.isPowerSave(application),
+            keepAliveEnabled = settingsStore.loadKeepAliveEnabled(),
+            batteryUnrestricted = KeepAlivePolicy.isIgnoringBatteryOptimizations(application),
             fontSizeSp = settingsStore.loadFontSizeSp()
         )
     )
@@ -95,6 +98,7 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
     private val serviceListener = object : TermuxService.SessionEventsListener {
         override fun onSessionListChanged() = Unit
         override fun onCurrentSessionRequested(session: TerminalSession) { idForSession(session)?.let { selectSession(it) } }
+        override fun onWakeLockStateChanged(held: Boolean) { _uiState.update { it.copy(wakeLockHeld = held) } }
     }
 
     fun bindTerminalView(view: TerminalView) { terminalViewRef = WeakReference(view) }
@@ -103,10 +107,13 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
     fun onServiceBound(service: TermuxService) {
         termuxService = service
         service.setTermuxTerminalSessionClient(sessionClient, serviceListener)
+        service.setKeepAliveEnabled(_uiState.value.keepAliveEnabled)
+        _uiState.update { it.copy(wakeLockHeld = service.isWakeLockHeld) }
         if (_uiState.value.sessions.isEmpty() && service.termuxSessionsSize > 0) {
             val restored = SessionRestore.syncFromService(service, homePath, sessionBindings)
             if (restored.isNotEmpty()) _uiState.update { it.copy(sessions = restored, activeId = restored.last().id, sheet = null) }
         }
+        syncBatteryBanner()
         if (bootstrapReady && _uiState.value.sessions.isEmpty()) openLauncher()
     }
 
@@ -122,7 +129,10 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
     fun openLauncher() = _uiState.update { it.copy(sheet = SheetState.Launcher) }
     fun openPreview(attachmentId: String) = _uiState.update { it.copy(sheet = SheetState.Preview(attachmentId)) }
     fun dismissSheet() = _uiState.update { it.copy(sheet = null) }
-    fun dismissBanner() = _uiState.update { it.copy(banner = null) }
+    fun dismissBanner() {
+        if (_uiState.value.banner is BannerState.BatteryUnrestrictedNeeded) dismissedBatteryBanner = true
+        _uiState.update { it.copy(banner = null) }
+    }
     fun openVault() { _uiState.update { it.copy(sheet = SheetState.Vault) }; vaultCoordinator.load() }
 
     fun selectSession(id: String) {
@@ -133,8 +143,8 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun addRecentProject(path: String) {
-        _uiState.update { it.copy(recentProjects = (listOf(path) + it.recentProjects.filterNot { p -> p == path }).take(3)) }
+    fun addRecentProject(path: String) = _uiState.update {
+        it.copy(recentProjects = (listOf(path) + it.recentProjects.filterNot { p -> p == path }).take(3))
     }
 
     fun onStoragePermissionUpdated() {
@@ -152,14 +162,20 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun setGlassMode(mode: GlassMode) {
-        settingsStore.saveGlassMode(mode)
-        _uiState.update { it.copy(glassMode = mode) }
+    fun setGlassMode(mode: GlassMode) { settingsStore.saveGlassMode(mode); _uiState.update { it.copy(glassMode = mode) } }
+    fun setKeepAliveEnabled(enabled: Boolean) {
+        settingsStore.saveKeepAliveEnabled(enabled); _uiState.update { it.copy(keepAliveEnabled = enabled) }
+        termuxService?.setKeepAliveEnabled(enabled); syncBatteryBanner()
     }
-
-    fun refreshPowerSave(isPowerSave: Boolean) {
+    fun refreshBatteryUnrestricted(unrestricted: Boolean) {
+        _uiState.update { s ->
+            val clear = unrestricted && s.banner is BannerState.BatteryUnrestrictedNeeded
+            s.copy(batteryUnrestricted = unrestricted, banner = if (clear) null else s.banner)
+        }
+        syncBatteryBanner()
+    }
+    fun refreshPowerSave(isPowerSave: Boolean) =
         _uiState.update { if (it.isPowerSave == isPowerSave) it else it.copy(isPowerSave = isPowerSave) }
-    }
 
     fun setFontSizeSp(sp: Int) {
         val clamped = sp.coerceIn(GlassSettingsStore.MIN_FONT_SP, GlassSettingsStore.MAX_FONT_SP)
@@ -169,11 +185,7 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun bumpExtraKeysReload() = _uiState.update { it.copy(extraKeysReloadTick = it.extraKeysReloadTick + 1) }
-
-    fun launchShellQuick() {
-        emitHaptic(isError = false)
-        launchAgent(Agent.Shell, homePath, null)
-    }
+    fun launchShellQuick() { emitHaptic(isError = false); launchAgent(Agent.Shell, homePath, null) }
 
     fun launchAgent(agent: Agent, workingDir: String, profile: VaultProfileUi?) {
         val service = termuxService ?: return
@@ -229,14 +241,11 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
 
     fun attachUri(uri: Uri, kind: AttachKind) = _uiState.value.activeSession?.let { attachmentCoordinator.attachUri(it, uri, kind) }
     fun retryAttachment(failed: AttachmentUi.Failed) { removeAttachment(failed.id); attachUri(Uri.parse(failed.sourceUri), failed.kind) }
-    fun removeAttachment(attachmentId: String) =
-        _uiState.value.activeSession?.let { attachmentCoordinator.removeAttachment(it, attachmentId) }
+    fun removeAttachment(id: String) = _uiState.value.activeSession?.let { attachmentCoordinator.removeAttachment(it, id) }
     fun sendRaw(bytes: String) { _uiState.value.activeId?.let { sessionBindings[it]?.write(bytes) } }
-
-    fun sendArrow(direction: PtySpawner.ArrowDirection) {
+    fun sendArrow(direction: PtySpawner.ArrowDirection) =
         _uiState.value.activeId?.let { sessionBindings[it] }?.let { PtySpawner.sendArrow(it, direction) }
-    }
-    fun pasteClipboard() { _uiState.value.activeId?.let { sessionBindings[it] }?.let { PtySpawner.pasteClipboard(getApplication(), it) } }
+    fun pasteClipboard() = _uiState.value.activeId?.let { sessionBindings[it] }?.let { PtySpawner.pasteClipboard(getApplication(), it) }
 
     fun loadVault() = vaultCoordinator.load()
     fun saveVaultProfile(id: String?, name: String, baseUrl: String, apiKey: String) = vaultCoordinator.save(id, name, baseUrl, apiKey)
@@ -253,12 +262,12 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
         }
         sessionBindings[id] = created.terminalSession
         emitHaptic(isError = false)
+        syncBatteryBanner()
         startupTimeoutJobs[id]?.cancel()
         startupTimeoutJobs[id] = viewModelScope.launch {
             delay(10_000L)
             if (_uiState.value.sessions.firstOrNull { it.id == id }?.pty is PtyState.Starting) {
-                updateSession(id) { it.copy(pty = PtyState.SpawnFailed("Timeout (10s)")) }
-                emitHaptic(isError = true)
+                updateSession(id) { it.copy(pty = PtyState.SpawnFailed("Timeout (10s)")) }; emitHaptic(isError = true)
             }
         }
         viewModelScope.launch { delay(250L); markAlive(created.terminalSession) }
@@ -279,4 +288,12 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { state -> state.copy(sessions = state.sessions.map { if (it.id == id) transform(it) else it }) }
     }
     private fun idForSession(session: TerminalSession): String? = sessionBindings.entries.firstOrNull { it.value === session }?.key
+
+    private fun syncBatteryBanner() {
+        val st = _uiState.value
+        val show = KeepAlivePolicy.shouldShowBatteryBanner(
+            st.keepAliveEnabled, st.sessions.size, st.batteryUnrestricted, dismissedBatteryBanner
+        )
+        if (show && st.banner == null) _uiState.update { it.copy(banner = BannerState.BatteryUnrestrictedNeeded) }
+    }
 }

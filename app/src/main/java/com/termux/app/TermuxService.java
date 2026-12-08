@@ -38,6 +38,8 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.shell.TermuxShellManager;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.shared.termux.terminal.TermuxTerminalSessionClientBase;
+import com.termux.state.GlassSettingsStore;
+import com.termux.state.KeepAlivePolicy;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.notification.NotificationUtils;
 import com.termux.shared.android.PermissionUtils;
@@ -80,6 +82,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     public interface SessionEventsListener {
         void onSessionListChanged();
         void onCurrentSessionRequested(@NonNull TerminalSession session);
+        default void onWakeLockStateChanged(boolean held) {}
     }
 
     private TermuxTerminalSessionClientBase mTermuxTerminalSessionActivityClient;
@@ -108,6 +111,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     /** If the user has executed the {@link TERMUX_SERVICE#ACTION_STOP_SERVICE} intent. */
     boolean mWantsToStop = false;
 
+    /** Auto-hold WakeLock and high-perf/low-latency Wi-Fi lock while sessions/tasks run. */
+    private boolean mKeepAliveEnabled = true;
+
     private static final String LOG_TAG = "TermuxService";
 
     @Override
@@ -119,6 +125,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         mProperties = TermuxAppSharedProperties.getProperties();
 
         mShellManager = TermuxShellManager.getShellManager();
+        mKeepAliveEnabled = new GlassSettingsStore(this).loadKeepAliveEnabled();
 
         runStartForeground();
 
@@ -303,37 +310,69 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
 
 
-    /** Process action to acquire Power and Wi-Fi WakeLocks. */
     @SuppressLint({"WakelockTimeout", "BatteryLife"})
     private void actionAcquireWakeLock() {
-        if (mWakeLock != null) {
-            Logger.logDebug(LOG_TAG, "Ignoring acquiring WakeLocks since they are already held");
-            return;
-        }
-
-        Logger.logDebug(LOG_TAG, "Acquiring WakeLocks");
-
-        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-        mWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, TermuxConstants.TERMUX_APP_NAME.toLowerCase() + ":service-wakelock");
-        mWakeLock.acquire();
-
-        // http://tools.android.com/tech-docs/lint-in-studio-2-3#TOC-WifiManager-Leak
-        WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-        mWifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, TermuxConstants.TERMUX_APP_NAME.toLowerCase());
-        mWifiLock.acquire();
-
+        acquireLocksOnly();
         if (!PermissionUtils.checkIfBatteryOptimizationsDisabled(this)) {
             PermissionUtils.requestDisableBatteryOptimizations(this);
         }
+    }
 
+    @SuppressLint("WakelockTimeout")
+    private synchronized void acquireLocksOnly() {
+        if (mWakeLock != null && mWifiLock != null) return;
+        Logger.logDebug(LOG_TAG, "Acquiring WakeLocks");
+        try {
+            if (mWakeLock == null) {
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                if (pm != null) {
+                    mWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, TermuxConstants.TERMUX_APP_NAME.toLowerCase() + ":service-wakelock");
+                    mWakeLock.setReferenceCounted(false);
+                    mWakeLock.acquire();
+                }
+            }
+            if (mWifiLock == null) {
+                WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                if (wm != null) {
+                    int mode = KeepAlivePolicy.recommendedWifiLockMode(Build.VERSION.SDK_INT);
+                    mWifiLock = wm.createWifiLock(mode, TermuxConstants.TERMUX_APP_NAME.toLowerCase());
+                    mWifiLock.setReferenceCounted(false);
+                    mWifiLock.acquire();
+                }
+            }
+        } catch (Exception e) {
+            Logger.logError(LOG_TAG, "Failed to acquire WakeLocks: " + e.getMessage());
+        }
         updateNotification();
+        notifyWakeLockChanged();
+    }
 
-        Logger.logDebug(LOG_TAG, "WakeLocks acquired successfully");
+    private synchronized void syncKeepAliveLocks() {
+        boolean shouldHold = KeepAlivePolicy.shouldHoldLocks(mKeepAliveEnabled, mShellManager.mTermuxSessions.size(), mShellManager.mTermuxTasks.size());
+        if (shouldHold) {
+            acquireLocksOnly();
+        } else if (mWakeLock != null || mWifiLock != null) {
+            actionReleaseWakeLock(true);
+        }
+    }
 
+    public synchronized void setKeepAliveEnabled(boolean enabled) {
+        mKeepAliveEnabled = enabled;
+        syncKeepAliveLocks();
+    }
+
+    public synchronized boolean isWakeLockHeld() {
+        return mWakeLock != null || mWifiLock != null;
+    }
+
+    private void notifyWakeLockChanged() {
+        if (mSessionEventsListener != null) {
+            mSessionEventsListener.onWakeLockStateChanged(isWakeLockHeld());
+        }
     }
 
     /** Process action to release Power and Wi-Fi WakeLocks. */
-    private void actionReleaseWakeLock(boolean updateNotification) {
+    private synchronized void actionReleaseWakeLock(boolean updateNotification) {
         if (mWakeLock == null && mWifiLock == null) {
             Logger.logDebug(LOG_TAG, "Ignoring releasing WakeLocks since none are already held");
             return;
@@ -342,15 +381,24 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         Logger.logDebug(LOG_TAG, "Releasing WakeLocks");
 
         if (mWakeLock != null) {
-            mWakeLock.release();
+            try {
+                if (mWakeLock.isHeld()) mWakeLock.release();
+            } catch (Exception e) {
+                Logger.logWarn(LOG_TAG, "Failed releasing WakeLock: " + e.getMessage());
+            }
             mWakeLock = null;
         }
 
         if (mWifiLock != null) {
-            mWifiLock.release();
+            try {
+                if (mWifiLock.isHeld()) mWifiLock.release();
+            } catch (Exception e) {
+                Logger.logWarn(LOG_TAG, "Failed releasing WifiLock: " + e.getMessage());
+            }
             mWifiLock = null;
         }
 
+        notifyWakeLockChanged();
         if (updateNotification)
             updateNotification();
 
@@ -623,6 +671,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         if (mSessionEventsListener != null)
             mSessionEventsListener.onSessionListChanged();
 
+        syncKeepAliveLocks();
         updateNotification();
 
         TermuxActivity.updateTermuxActivityStyling(this, false);
@@ -645,6 +694,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             if (mSessionEventsListener != null) {
                 mSessionEventsListener.onSessionListChanged();
             }
+            syncKeepAliveLocks();
             updateNotification();
         }
 
@@ -669,6 +719,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
                 mSessionEventsListener.onSessionListChanged();
         }
 
+        syncKeepAliveLocks();
         updateNotification();
     }
 
@@ -792,7 +843,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
         // Set pending intent to be launched when notification is clicked
         Intent notificationIntent = TermuxActivity.newInstance(this);
-        PendingIntent contentIntent = PendingIntent.getActivity(this, 0, notificationIntent, 0);
+        int piFlags = KeepAlivePolicy.pendingIntentFlags();
+        PendingIntent contentIntent = PendingIntent.getActivity(this, 0, notificationIntent, piFlags);
 
 
         // Set notification text
@@ -803,7 +855,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             notificationText += ", " + taskCount + " task" + (taskCount == 1 ? "" : "s");
         }
 
-        final boolean wakeLockHeld = mWakeLock != null;
+        final boolean wakeLockHeld = isWakeLockHeld();
         if (wakeLockHeld) notificationText += " (wake lock held)";
 
 
@@ -835,7 +887,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
         // Set Exit button action
         Intent exitIntent = new Intent(this, TermuxService.class).setAction(TERMUX_SERVICE.ACTION_STOP_SERVICE);
-        builder.addAction(android.R.drawable.ic_delete, res.getString(R.string.notification_action_exit), PendingIntent.getService(this, 0, exitIntent, 0));
+        builder.addAction(android.R.drawable.ic_delete, res.getString(R.string.notification_action_exit), PendingIntent.getService(this, 1, exitIntent, piFlags));
 
 
         // Set Wakelock button actions
@@ -843,7 +895,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         Intent toggleWakeLockIntent = new Intent(this, TermuxService.class).setAction(newWakeAction);
         String actionTitle = res.getString(wakeLockHeld ? R.string.notification_action_wake_unlock : R.string.notification_action_wake_lock);
         int actionIcon = wakeLockHeld ? android.R.drawable.ic_lock_idle_lock : android.R.drawable.ic_lock_lock;
-        builder.addAction(actionIcon, actionTitle, PendingIntent.getService(this, 0, toggleWakeLockIntent, 0));
+        builder.addAction(actionIcon, actionTitle, PendingIntent.getService(this, 2, toggleWakeLockIntent, piFlags));
 
 
         return builder.build();
@@ -858,7 +910,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
     /** Update the shown foreground service notification after making any changes that affect it. */
     private synchronized void updateNotification() {
-        if (mWakeLock == null && mShellManager.mTermuxSessions.isEmpty() && mShellManager.mTermuxTasks.isEmpty()) {
+        if (!isWakeLockHeld() && mShellManager.mTermuxSessions.isEmpty() && mShellManager.mTermuxTasks.isEmpty()) {
             // Exit if we are updating after the user disabled all locks with no sessions or tasks running.
             requestStopService();
         } else {

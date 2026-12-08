@@ -22,6 +22,8 @@ sealed interface BannerState {
 
     @Immutable
     data class AgentMissing(val agent: Agent, val installCommand: String) : BannerState
+
+    data object BatteryUnrestrictedNeeded : BannerState
 }
 
 enum class AttachKind { Image, File }
@@ -109,6 +111,9 @@ data class AppUiState(
     val homePath: String = "",
     val glassMode: GlassMode = GlassMode.On,
     val isPowerSave: Boolean = false,
+    val keepAliveEnabled: Boolean = true,
+    val wakeLockHeld: Boolean = false,
+    val batteryUnrestricted: Boolean = true,
     val fontSizeSp: Int = GlassSettingsStore.DEFAULT_FONT_SP,
     val extraKeysReloadTick: Int = 0,
     val metricsText: String? = null,

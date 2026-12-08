@@ -27,6 +27,7 @@ object Tokens {
     val onAccent = Color(0xFF0A0B0E)
 
     val statusAlive = Color(0xFF3DD68C)
+    val statusWarn = Color(0xFFFFB454)
     val statusDead = Color(0xFFFF6B6B)
     val statusDeadBorder = Color(0x80FF6B6B)
 

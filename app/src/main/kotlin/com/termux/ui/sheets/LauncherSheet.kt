@@ -31,6 +31,8 @@ import com.termux.state.Agent
 import com.termux.state.VaultProfileUi
 import com.termux.ui.theme.AgentTypography
 import com.termux.ui.theme.Tokens
+import com.termux.ui.theme.pressSpringScale
+import com.termux.ui.theme.staggeredEntrance
 
 @Composable
 fun LauncherSheet(
@@ -65,11 +67,12 @@ fun LauncherSheet(
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(Tokens.space8)) {
-                Agent.entries.forEach { agent ->
+                Agent.entries.forEachIndexed { idx, agent ->
                     AgentOptionRow(
                         agent = agent,
                         selected = selectedAgent == agent,
                         stroke = stroke,
+                        modifier = Modifier.staggeredEntrance(index = idx, key = agent),
                         onClick = {
                             selectedAgent = agent
                             if (!customProjectPicked) {
@@ -160,6 +163,7 @@ private fun RecentProjectRow(path: String, selected: Boolean, onClick: () -> Uni
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = Tokens.actionKeyMin)
+            .pressSpringScale(source)
             .clip(RoundedCornerShape(Tokens.radiusChip))
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
             .padding(horizontal = Tokens.space8),

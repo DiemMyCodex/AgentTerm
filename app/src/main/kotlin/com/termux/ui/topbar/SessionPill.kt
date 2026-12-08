@@ -2,8 +2,14 @@ package com.termux.ui.topbar
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import com.termux.ui.theme.MotionTokens
+import com.termux.ui.theme.breathingPulse
+import com.termux.ui.theme.pressSpringScale
+import com.termux.ui.theme.staggeredEntrance
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -103,12 +109,25 @@ fun SessionPill(
     val shape = RoundedCornerShape(glass.pillRadius())
     val borderWidth = if (active || glass.isGlass) 1.dp else stroke
 
-    Box(modifier = modifier) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val selectScale by animateFloatAsState(
+        targetValue = if (active) 1f else 0.96f,
+        animationSpec = if (animate) MotionTokens.snappySpring() else snap(),
+        label = "pillSelectScale"
+    )
+    val shouldPulse = (session.pty is PtyState.Starting) || (session.pty is PtyState.Alive && active)
+
+    Box(modifier = modifier.staggeredEntrance(index = 0, key = session.id)) {
         Box(
             modifier = Modifier
                 .defaultMinSize(minHeight = Tokens.touchTargetMin)
+                .pressSpringScale(interactionSource)
+                .graphicsLayer {
+                    scaleX = selectScale
+                    scaleY = selectScale
+                }
                 .combinedClickable(
-                    interactionSource = remember { MutableInteractionSource() },
+                    interactionSource = interactionSource,
                     indication = null,
                     role = Role.Tab,
                     onClick = onSelect,
@@ -134,6 +153,7 @@ fun SessionPill(
                 Box(
                     modifier = Modifier
                         .size(Tokens.ptyDotSize)
+                        .breathingPulse(active = shouldPulse)
                         .clip(CircleShape)
                         .background(dotColor)
                 )

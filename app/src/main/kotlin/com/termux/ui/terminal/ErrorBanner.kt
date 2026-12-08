@@ -46,6 +46,7 @@ import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
 import com.termux.ui.theme.chromeBorder
 import com.termux.ui.theme.chromeFill
+import com.termux.ui.theme.pressSpringScale
 import kotlinx.coroutines.delay
 
 @Composable
@@ -79,6 +80,7 @@ fun ErrorBanner(
 fun ActionStatusBanner(
     banner: BannerState,
     onGrantStorage: () -> Unit,
+    onFixBattery: () -> Unit,
     onCopyInstallCommand: (String) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
@@ -118,6 +120,16 @@ fun ActionStatusBanner(
                     onCopyInstallCommand(banner.installCommand)
                     copied = true
                 },
+                onDismiss = onDismiss,
+                modifier = modifier
+            )
+        }
+        BannerState.BatteryUnrestrictedNeeded -> {
+            BannerContainer(
+                dotColor = Tokens.statusWarn,
+                message = stringResource(R.string.banner_battery_unrestricted),
+                actionText = stringResource(R.string.action_fix),
+                onAction = onFixBattery,
                 onDismiss = onDismiss,
                 modifier = modifier
             )
@@ -179,11 +191,13 @@ private fun BannerContainer(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
+        val actionSource = remember { MutableInteractionSource() }
         Box(
             modifier = Modifier
                 .height(Tokens.touchTargetMin)
+                .pressSpringScale(actionSource)
                 .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
+                    interactionSource = actionSource,
                     indication = null,
                     role = Role.Button,
                     onClick = onAction
@@ -198,11 +212,13 @@ private fun BannerContainer(
             )
         }
         if (onDismiss != null) {
+            val dismissSource = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .size(Tokens.actionKeyMin)
+                    .pressSpringScale(dismissSource)
                     .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
+                        interactionSource = dismissSource,
                         indication = null,
                         role = Role.Button,
                         onClick = onDismiss

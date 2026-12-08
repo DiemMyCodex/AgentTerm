@@ -1,5 +1,8 @@
 package com.termux.ui.topbar
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,7 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -36,12 +41,15 @@ import com.termux.R
 import com.termux.state.Agent
 import com.termux.state.SessionUi
 import com.termux.ui.icons.Lucide
+import com.termux.ui.sheets.isAnimatorEnabled
 import com.termux.ui.theme.AgentTypography
 import com.termux.ui.theme.HapticCompat
 import com.termux.ui.theme.LocalGlassTheme
+import com.termux.ui.theme.MotionTokens
 import com.termux.ui.theme.Tokens
 import com.termux.ui.theme.chromeBorder
 import com.termux.ui.theme.glassChromeBar
+import com.termux.ui.theme.pressSpringScale
 
 @Composable
 fun TopBar(
@@ -53,14 +61,27 @@ fun TopBar(
     onOpenLauncher: () -> Unit,
     onOpenVault: () -> Unit,
     modifier: Modifier = Modifier,
-    onQuickLaunchShell: () -> Unit = {}
+    onQuickLaunchShell: () -> Unit = {},
+    keepAliveEnabled: Boolean = true,
+    wakeLockHeld: Boolean = false,
+    batteryUnrestricted: Boolean = true,
+    onShieldClick: () -> Unit = onOpenVault
 ) {
+    val context = LocalContext.current
     val density = LocalDensity.current
     val glass = LocalGlassTheme.current
     val view = LocalView.current
     val stroke = Tokens.hairlineWidth(density)
+    val animate = remember(context) { isAnimatorEnabled(context) }
     val newSessionDesc = stringResource(R.string.cd_new_session)
     val vaultDesc = stringResource(R.string.cd_open_vault)
+    val shieldDesc = stringResource(R.string.cd_keep_alive_shield)
+    val shieldTint = when {
+        !keepAliveEnabled -> Tokens.textTertiary
+        !batteryUnrestricted -> Tokens.statusWarn
+        wakeLockHeld -> Tokens.statusAlive
+        else -> Tokens.accent
+    }
     val ordinals = remember(sessions) {
         val seen = mutableMapOf<Agent, Int>()
         sessions.associate { session ->
@@ -112,6 +133,14 @@ fun TopBar(
                 }
 
                 TopBarIconButton(
+                    icon = if (keepAliveEnabled && !batteryUnrestricted) Lucide.ShieldAlert else Lucide.Shield,
+                    description = shieldDesc,
+                    tint = shieldTint,
+                    animateIconSwap = animate,
+                    onClick = onShieldClick
+                )
+
+                TopBarIconButton(
                     icon = Lucide.Key,
                     description = vaultDesc,
                     onClick = onOpenVault
@@ -144,7 +173,9 @@ private fun TopBarIconButton(
     icon: ImageVector,
     description: String,
     onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null
+    onLongClick: (() -> Unit)? = null,
+    tint: Color = Tokens.textSecondary,
+    animateIconSwap: Boolean = false
 ) {
     val interaction = remember { MutableInteractionSource() }
     val clickMod = if (onLongClick != null) {
@@ -166,15 +197,22 @@ private fun TopBarIconButton(
     Box(
         modifier = Modifier
             .size(Tokens.touchTargetMin)
+            .pressSpringScale(interaction)
             .semantics { contentDescription = description }
             .then(clickMod),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = Tokens.textSecondary,
-            modifier = Modifier.size(Tokens.iconSize)
-        )
+        Crossfade(
+            targetState = icon to tint,
+            animationSpec = if (animateIconSwap) tween(160, easing = MotionTokens.easeOut) else snap(),
+            label = "topBarIconSwap"
+        ) { (currentIcon, currentTint) ->
+            Icon(
+                imageVector = currentIcon,
+                contentDescription = null,
+                tint = currentTint,
+                modifier = Modifier.size(Tokens.iconSize)
+            )
+        }
     }
 }

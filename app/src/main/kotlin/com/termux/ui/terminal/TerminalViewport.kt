@@ -33,6 +33,7 @@ import com.termux.terminal.TerminalSession
 import com.termux.ui.theme.AgentTypography
 import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
+import com.termux.ui.theme.breathingPulse
 import com.termux.ui.theme.viewportFill
 import com.termux.view.TerminalView
 
@@ -78,6 +79,7 @@ fun TerminalViewport(
     onLaunchAgent: () -> Unit,
     onRestartSession: () -> Unit,
     onGrantStorage: () -> Unit,
+    onFixBattery: () -> Unit = {},
     onCopyInstallCommand: (String) -> Unit,
     onDismissBanner: () -> Unit,
     onTerminalTapped: () -> Unit,
@@ -188,6 +190,7 @@ fun TerminalViewport(
                 ActionStatusBanner(
                     banner = banner,
                     onGrantStorage = onGrantStorage,
+                    onFixBattery = onFixBattery,
                     onCopyInstallCommand = onCopyInstallCommand,
                     onDismiss = onDismissBanner,
                     modifier = Modifier.align(Alignment.TopCenter)
@@ -222,7 +225,8 @@ private fun StartingOverlay(agent: Agent) {
         Text(
             text = stringResource(R.string.starting_agent, agentName),
             style = AgentTypography.mono,
-            color = Tokens.textTertiary
+            color = Tokens.textTertiary,
+            modifier = Modifier.breathingPulse(active = true, minAlpha = 0.45f, maxScale = 1.03f)
         )
     }
 }

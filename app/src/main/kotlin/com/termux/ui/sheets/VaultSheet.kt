@@ -40,12 +40,20 @@ import com.termux.ui.theme.Tokens
 import com.termux.ui.theme.cardRadius
 import com.termux.ui.theme.chipRadius
 import com.termux.ui.theme.glassThinSurface
+import com.termux.ui.theme.pressSpringScale
+import com.termux.ui.theme.staggeredEntrance
 
 @Composable
 fun VaultSheet(
     state: VaultScreenState,
     glassMode: GlassMode,
+    keepAliveEnabled: Boolean = true,
+    wakeLockHeld: Boolean = false,
+    batteryUnrestricted: Boolean = true,
     onSelectGlassMode: (GlassMode) -> Unit,
+    onToggleKeepAlive: () -> Unit = {},
+    onFixBattery: () -> Unit = {},
+    onOpenAppNetworkSettings: () -> Unit = {},
     onRetryLoad: () -> Unit,
     onTestProfile: (VaultProfileUi) -> Unit,
     onSaveProfile: (id: String?, name: String, baseUrl: String, apiKey: String) -> Unit,
@@ -73,11 +81,13 @@ fun VaultSheet(
                     modifier = Modifier.weight(1f)
                 )
                 if (!isCreating && editingProfile == null && state.profiles.isNotEmpty()) {
+                    val addSource = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
                             .size(Tokens.touchTargetMin)
+                            .pressSpringScale(addSource)
                             .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
+                                interactionSource = addSource,
                                 indication = null,
                                 role = Role.Button,
                                 onClick = { isCreating = true }
@@ -129,18 +139,28 @@ fun VaultSheet(
                     )
                 }
                 else -> {
-                    state.profiles.forEach { profile ->
+                    state.profiles.forEachIndexed { idx, profile ->
                         VaultProfileCard(
                             profile = profile,
                             testStatus = state.testStatusById[profile.id] ?: VaultTestStatus.Idle,
                             onTest = { onTestProfile(profile) },
-                            onEdit = { editingProfile = profile }
+                            onEdit = { editingProfile = profile },
+                            modifier = Modifier.staggeredEntrance(index = idx, key = profile.id)
                         )
                     }
                 }
             }
 
             if (!isCreating && editingProfile == null) {
+                Spacer(modifier = Modifier.height(Tokens.space4))
+                KeepAliveSection(
+                    keepAliveEnabled = keepAliveEnabled,
+                    wakeLockHeld = wakeLockHeld,
+                    batteryUnrestricted = batteryUnrestricted,
+                    onToggleKeepAlive = onToggleKeepAlive,
+                    onFixBattery = onFixBattery,
+                    onOpenNetworkSettings = onOpenAppNetworkSettings
+                )
                 Spacer(modifier = Modifier.height(Tokens.space4))
                 OptionRowSelector(
                     title = stringResource(R.string.vault_glass_section),
@@ -176,13 +196,15 @@ private fun <T> OptionRowSelector(
         Row(horizontalArrangement = Arrangement.spacedBy(Tokens.space8)) {
             options.forEach { (value, label) ->
                 val isSelected = selected == value
+                val chipSource = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .defaultMinSize(minHeight = Tokens.actionKeyMin)
+                        .pressSpringScale(chipSource)
                         .glassThinSurface(glass = glass, shape = chipShape, solidStroke = stroke, selected = isSelected)
                         .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
+                            interactionSource = chipSource,
                             indication = null,
                             role = Role.RadioButton,
                             onClick = { onSelect(value) }

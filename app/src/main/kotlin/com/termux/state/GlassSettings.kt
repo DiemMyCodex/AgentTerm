@@ -30,10 +30,17 @@ class GlassSettingsStore(private val context: Context) {
         prefs.edit().putInt(KEY_FONT_SIZE_SP, sp.coerceIn(MIN_FONT_SP, MAX_FONT_SP)).apply()
     }
 
+    fun loadKeepAliveEnabled(): Boolean = prefs.getBoolean(KEY_KEEP_ALIVE_ENABLED, true)
+
+    fun saveKeepAliveEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_KEEP_ALIVE_ENABLED, enabled).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "agentterm_ui_prefs"
         private const val KEY_GLASS_MODE = "glass_mode"
         private const val KEY_FONT_SIZE_SP = "terminal_font_sp"
+        private const val KEY_KEEP_ALIVE_ENABLED = "keep_alive_enabled"
         const val MIN_FONT_SP = 8
         const val MAX_FONT_SP = 28
         const val DEFAULT_FONT_SP = 13

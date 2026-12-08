@@ -187,4 +187,32 @@ object Lucide {
             lineTo(7f, 21f); quadTo(6f, 21f, 6f, 20f); lineTo(5f, 6f)
         }
     }
+
+    val Shield: ImageVector by lazy {
+        lucideIcon("Shield") {
+            moveTo(12f, 22f)
+            curveTo(12f, 22f, 20f, 18f, 20f, 12f)
+            lineTo(20f, 5f)
+            lineTo(12f, 2f)
+            lineTo(4f, 5f)
+            lineTo(4f, 12f)
+            curveTo(4f, 18f, 12f, 22f, 12f, 22f)
+            close()
+        }
+    }
+
+    val ShieldAlert: ImageVector by lazy {
+        lucideIcon("ShieldAlert") {
+            moveTo(12f, 22f)
+            curveTo(12f, 22f, 20f, 18f, 20f, 12f)
+            lineTo(20f, 5f)
+            lineTo(12f, 2f)
+            lineTo(4f, 5f)
+            lineTo(4f, 12f)
+            curveTo(4f, 18f, 12f, 22f, 12f, 22f)
+            close()
+            moveTo(12f, 8f); lineTo(12f, 12f)
+            moveTo(12f, 16f); lineTo(12.01f, 16f)
+        }
+    }
 }

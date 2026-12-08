@@ -43,13 +43,21 @@ import com.termux.state.VaultProfileUi
 import com.termux.ui.icons.Lucide
 import com.termux.ui.theme.AgentTypography
 import com.termux.ui.theme.LocalGlassTheme
+import com.termux.ui.theme.MotionTokens
 import com.termux.ui.theme.Tokens
 import com.termux.ui.theme.cardRadius
 import com.termux.ui.theme.chipRadius
 import com.termux.ui.theme.glassThinSurface
+import com.termux.ui.theme.pressSpringScale
 
 @Composable
-fun AgentOptionRow(agent: Agent, selected: Boolean, stroke: Dp, onClick: () -> Unit) {
+fun AgentOptionRow(
+    agent: Agent,
+    selected: Boolean,
+    stroke: Dp,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     val glass = LocalGlassTheme.current
     val animate = remember(context) { isAnimatorEnabled(context) }
@@ -68,8 +76,14 @@ fun AgentOptionRow(agent: Agent, selected: Boolean, stroke: Dp, onClick: () -> U
         label = "agentRowScale"
     )
 
+    val checkScale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = if (animate) MotionTokens.snappySpring() else snap(),
+        label = "agentCheckScale"
+    )
+
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(56.dp)
             .graphicsLayer {
@@ -92,12 +106,18 @@ fun AgentOptionRow(agent: Agent, selected: Boolean, stroke: Dp, onClick: () -> U
             Text(text = title, style = AgentTypography.body, color = Tokens.textPrimary)
             Text(text = agent.command, style = AgentTypography.monoSmall, color = Tokens.textTertiary)
         }
-        if (selected) {
+        if (selected || checkScale > 0.02f) {
             Icon(
                 imageVector = Lucide.Check,
                 contentDescription = null,
                 tint = Tokens.accent,
-                modifier = Modifier.size(Tokens.iconSize)
+                modifier = Modifier
+                    .size(Tokens.iconSize)
+                    .graphicsLayer {
+                        scaleX = checkScale
+                        scaleY = checkScale
+                        alpha = checkScale.coerceIn(0f, 1f)
+                    }
             )
         }
     }
@@ -200,6 +220,7 @@ private fun ProfileInlineRow(label: String, selected: Boolean, onClick: () -> Un
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = Tokens.actionKeyMin)
+            .pressSpringScale(source)
             .clickable(interactionSource = source, indication = null, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = Tokens.space12),
         verticalAlignment = Alignment.CenterVertically

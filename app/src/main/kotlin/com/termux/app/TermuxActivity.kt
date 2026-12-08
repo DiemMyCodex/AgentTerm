@@ -30,6 +30,7 @@ import com.termux.R
 import com.termux.shared.termux.TermuxConstants
 import com.termux.state.AttachKind
 import com.termux.state.GlassSettingsStore
+import com.termux.state.KeepAlivePolicy
 import com.termux.state.PtySpawner
 import com.termux.state.SessionViewModel
 import com.termux.ui.AgentTermScreen
@@ -121,6 +122,9 @@ class TermuxActivity : ComponentActivity() {
                     onLaunchAgent = viewModel::launchAgent,
                     onRestartSession = viewModel::restartActiveSession,
                     onGrantStorage = ::requestStorageAccess,
+                    onFixBattery = { KeepAlivePolicy.requestUnrestrictedBattery(this) },
+                    onToggleKeepAlive = { viewModel.setKeepAliveEnabled(!state.keepAliveEnabled) },
+                    onOpenAppNetworkSettings = { KeepAlivePolicy.openAppInfoSettings(this) },
                     onCopyInstallCommand = ::copyInstallCommand,
                     onDismissBanner = viewModel::dismissBanner,
                     onPickImage = ::pickAttachmentImage,
@@ -165,6 +169,7 @@ class TermuxActivity : ComponentActivity() {
             reloadReceiverRegistered = true
         }
         viewModel.refreshPowerSave(GlassSettingsStore.isPowerSave(this))
+        viewModel.refreshBatteryUnrestricted(KeepAlivePolicy.isIgnoringBatteryOptimizations(this))
         viewModel.onStoragePermissionUpdated()
     }
 

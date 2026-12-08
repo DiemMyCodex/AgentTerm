@@ -57,6 +57,7 @@ import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
 import com.termux.ui.theme.cardRadius
 import com.termux.ui.theme.glassThinSurface
+import com.termux.ui.theme.pressSpringScale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -66,7 +67,8 @@ fun VaultProfileCard(
     profile: VaultProfileUi,
     testStatus: VaultTestStatus,
     onTest: () -> Unit,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val glass = LocalGlassTheme.current
@@ -101,7 +103,7 @@ fun VaultProfileCard(
     }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .glassThinSurface(glass = glass, shape = shape, solidStroke = stroke)
             .padding(Tokens.space12),
@@ -116,6 +118,7 @@ fun VaultProfileCard(
             Box(
                 modifier = Modifier
                     .defaultMinSize(minWidth = Tokens.actionKeyMin, minHeight = Tokens.actionKeyMin)
+                    .pressSpringScale(editSource)
                     .semantics { contentDescription = context.getString(R.string.cd_edit) }
                     .clickable(interactionSource = editSource, indication = null, role = Role.Button, onClick = onEdit),
                 contentAlignment = Alignment.Center
@@ -146,11 +149,13 @@ fun VaultProfileCard(
                         }
                     )
             )
+            val copySource = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .defaultMinSize(minWidth = Tokens.actionKeyMin, minHeight = Tokens.actionKeyMin)
+                    .pressSpringScale(copySource)
                     .semantics { contentDescription = context.getString(R.string.cd_copy) }
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
+                    .clickable(interactionSource = copySource, indication = null, role = Role.Button) {
                         copySensitiveKey(context, profile.apiKey)
                         copied = true
                         scope.launch {
@@ -160,12 +165,14 @@ fun VaultProfileCard(
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = if (copied) Lucide.Check else Lucide.Copy,
-                    contentDescription = null,
-                    tint = if (copied) Tokens.statusAlive else Tokens.textSecondary,
-                    modifier = Modifier.size(16.dp)
-                )
+                Crossfade(targetState = copied, animationSpec = labelSpec, label = "copyIcon") { isCopied ->
+                    Icon(
+                        imageVector = if (isCopied) Lucide.Check else Lucide.Copy,
+                        contentDescription = null,
+                        tint = if (isCopied) Tokens.statusAlive else Tokens.textSecondary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
             Box(
                 modifier = Modifier

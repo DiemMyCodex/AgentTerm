@@ -9,7 +9,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
+import java.util.Locale
 import java.util.UUID
 
 class VaultRepository(private val context: Context) {
@@ -80,17 +82,21 @@ class VaultRepository(private val context: Context) {
     }
 
     suspend fun testEndpoint(baseUrl: String, apiKey: String): VaultTestStatus = withContext(Dispatchers.IO) {
-        val cleaned = baseUrl.trim().trimEnd('/')
-        val target = if (cleaned.endsWith("/v1")) "$cleaned/models" else "$cleaned/v1/models"
+        val target = buildTestTarget(baseUrl)
+            ?: return@withContext VaultTestStatus.Error("Invalid HTTP/HTTPS URL")
         val startNs = System.nanoTime()
         var conn: HttpURLConnection? = null
         try {
-            conn = (URL(target).openConnection() as HttpURLConnection).apply {
+            val connection = URL(target).openConnection() as? HttpURLConnection
+                ?: return@withContext VaultTestStatus.Error("Unsupported URL protocol")
+            conn = connection.apply {
                 requestMethod = "GET"
                 connectTimeout = TIMEOUT_MS
                 readTimeout = TIMEOUT_MS
-                setRequestProperty("Authorization", "Bearer $apiKey")
-                setRequestProperty("x-api-key", apiKey)
+                if (apiKey.isNotBlank()) {
+                    setRequestProperty("Authorization", "Bearer $apiKey")
+                    setRequestProperty("x-api-key", apiKey)
+                }
             }
             val code = conn.responseCode
             val elapsedMs = ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(1L)
@@ -124,7 +130,41 @@ class VaultRepository(private val context: Context) {
         private const val KEY_PROFILES = "profiles_json"
         private const val TIMEOUT_MS = 8000
 
+        fun isValidHttpUrl(raw: String): Boolean {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty()) return false
+            val uri = runCatching { URI(trimmed) }.getOrNull() ?: return false
+            val scheme = uri.scheme?.lowercase(Locale.US) ?: return false
+            return (scheme == "http" || scheme == "https") && !uri.host.isNullOrBlank()
+        }
+
+        fun isLocalEndpoint(raw: String): Boolean {
+            if (!isValidHttpUrl(raw)) return false
+            val host = runCatching { URI(raw.trim()).host?.lowercase(Locale.US) }.getOrNull()
+                ?.trim('[', ']') ?: return false
+            if (host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "0.0.0.0") {
+                return true
+            }
+            if (host.endsWith(".local") || host.startsWith("10.") || host.startsWith("192.168.")) {
+                return true
+            }
+            return isPrivate172(host)
+        }
+
+        private fun isPrivate172(host: String): Boolean {
+            if (!host.startsWith("172.")) return false
+            val second = host.removePrefix("172.").substringBefore('.').toIntOrNull() ?: return false
+            return second in 16..31
+        }
+
+        fun buildTestTarget(baseUrl: String): String? {
+            if (!isValidHttpUrl(baseUrl)) return null
+            val cleaned = baseUrl.trim().trimEnd('/')
+            return if (cleaned.endsWith("/v1")) "$cleaned/models" else "$cleaned/v1/models"
+        }
+
         fun maskKey(key: String): String {
+            if (key.isBlank()) return ""
             if (key.length <= 8) return "••••"
             val prefix = key.take(3)
             val suffix = key.takeLast(4)

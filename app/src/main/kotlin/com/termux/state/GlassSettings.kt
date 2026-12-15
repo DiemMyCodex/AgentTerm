@@ -2,6 +2,7 @@ package com.termux.state
 
 import android.content.Context
 import android.os.PowerManager
+import org.json.JSONArray
 
 enum class GlassMode {
     On,
@@ -36,11 +37,62 @@ class GlassSettingsStore(private val context: Context) {
         prefs.edit().putBoolean(KEY_KEEP_ALIVE_ENABLED, enabled).apply()
     }
 
+    fun loadRecentProjects(defaults: List<String>): List<String> {
+        val raw = prefs.getString(KEY_RECENT_PROJECTS, null) ?: return defaults
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList(arr.length()) {
+                for (i in 0 until arr.length()) {
+                    val item = arr.optString(i).trim()
+                    if (item.isNotEmpty()) add(item)
+                }
+            }.ifEmpty { defaults }
+        }.getOrDefault(defaults)
+    }
+
+    fun saveRecentProjects(paths: List<String>) {
+        val arr = JSONArray()
+        paths.take(MAX_RECENT_PROJECTS).forEach { arr.put(it) }
+        prefs.edit().putString(KEY_RECENT_PROJECTS, arr.toString()).apply()
+    }
+
+    fun loadLastAgent(): Agent {
+        val raw = prefs.getString(KEY_LAST_AGENT, Agent.OpenCode.name)
+        return Agent.entries.firstOrNull { it.name == raw } ?: Agent.OpenCode
+    }
+
+    fun saveLastAgent(agent: Agent) {
+        prefs.edit().putString(KEY_LAST_AGENT, agent.name).apply()
+    }
+
+    fun loadLastProfileId(): String? = prefs.getString(KEY_LAST_PROFILE_ID, null)
+
+    fun saveLastProfileId(profileId: String?) {
+        prefs.edit().putString(KEY_LAST_PROFILE_ID, profileId ?: PROFILE_NONE).apply()
+    }
+
+    fun buildInitialUiState(defaultProjects: List<String>, homePath: String): AppUiState = AppUiState(
+        recentProjects = loadRecentProjects(defaultProjects),
+        lastAgent = loadLastAgent(),
+        lastProfileId = loadLastProfileId(),
+        homePath = homePath,
+        glassMode = loadGlassMode(),
+        isPowerSave = isPowerSave(context),
+        keepAliveEnabled = loadKeepAliveEnabled(),
+        batteryUnrestricted = KeepAlivePolicy.isIgnoringBatteryOptimizations(context),
+        fontSizeSp = loadFontSizeSp()
+    )
+
     companion object {
         private const val PREFS_NAME = "agentterm_ui_prefs"
         private const val KEY_GLASS_MODE = "glass_mode"
         private const val KEY_FONT_SIZE_SP = "terminal_font_sp"
         private const val KEY_KEEP_ALIVE_ENABLED = "keep_alive_enabled"
+        private const val KEY_RECENT_PROJECTS = "recent_projects_json"
+        private const val KEY_LAST_AGENT = "last_agent"
+        private const val KEY_LAST_PROFILE_ID = "last_profile_id"
+        private const val MAX_RECENT_PROJECTS = 3
+        const val PROFILE_NONE = ""
         const val MIN_FONT_SP = 8
         const val MAX_FONT_SP = 28
         const val DEFAULT_FONT_SP = 13

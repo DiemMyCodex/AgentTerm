@@ -3,11 +3,15 @@ package com.termux.state
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import com.termux.app.TermuxService
 import com.termux.shared.termux.TermuxConstants
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession
+import com.termux.shared.termux.terminal.TermuxTerminalSessionClientBase
 import com.termux.terminal.TerminalSession
 import com.termux.ui.attach.PathEscape
+import com.termux.view.TerminalView
 
 object PtySpawner {
     fun missingInstallCommand(homePath: String, agent: Agent): String? {
@@ -74,5 +78,36 @@ object PtySpawner {
         if (text.isNullOrEmpty()) return
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
         cm.setPrimaryClip(ClipData.newPlainText("terminal", text))
+    }
+
+    fun createSessionClient(
+        context: Context,
+        mainHandler: Handler,
+        viewProvider: () -> TerminalView?,
+        activeSessionProvider: () -> TerminalSession?,
+        onAlive: (TerminalSession) -> Unit,
+        onFinished: (TerminalSession) -> Unit,
+        onHaptic: (Boolean) -> Unit
+    ): TermuxTerminalSessionClientBase = object : TermuxTerminalSessionClientBase() {
+        override fun onTextChanged(changedSession: TerminalSession) {
+            val redraw = Runnable {
+                val view = viewProvider()
+                if (view != null && view.currentSession === changedSession) view.onScreenUpdated()
+            }
+            if (Looper.myLooper() == Looper.getMainLooper()) redraw.run() else mainHandler.post(redraw)
+            onAlive(changedSession)
+        }
+
+        override fun onSessionFinished(finishedSession: TerminalSession) = onFinished(finishedSession)
+
+        override fun onCopyTextToClipboard(session: TerminalSession, text: String?) {
+            copyToClipboard(context, text)
+            if (!text.isNullOrEmpty()) onHaptic(false)
+        }
+
+        override fun onPasteTextFromClipboard(session: TerminalSession?) {
+            val target = session ?: activeSessionProvider() ?: return
+            pasteClipboard(context, target)
+        }
     }
 }

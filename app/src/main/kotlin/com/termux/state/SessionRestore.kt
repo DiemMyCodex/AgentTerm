@@ -9,6 +9,12 @@ import java.util.UUID
  * Pure session-restore and naming helpers for SessionViewModel.
  */
 object SessionRestore {
+    fun formatMetrics(sessions: List<SessionUi>): String? {
+        if (sessions.isEmpty()) return null
+        val alive = sessions.count { it.pty is PtyState.Alive || it.pty is PtyState.Starting }
+        return if (alive == sessions.size) "$alive PTY" else "$alive/${sessions.size} PTY"
+    }
+
     fun projectLabel(workingDir: String, homePath: String): String =
         if (workingDir == homePath) "~" else File(workingDir).name.ifEmpty { workingDir }
 

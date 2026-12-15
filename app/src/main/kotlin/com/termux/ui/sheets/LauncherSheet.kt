@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import com.termux.R
 import com.termux.state.Agent
+import com.termux.state.GlassSettingsStore
 import com.termux.state.VaultProfileUi
 import com.termux.ui.theme.AgentTypography
 import com.termux.ui.theme.Tokens
@@ -39,16 +40,25 @@ fun LauncherSheet(
     recentProjects: List<String>,
     defaultProject: String,
     homePath: String = "",
+    initialAgent: Agent = Agent.OpenCode,
+    initialProfileId: String? = null,
     profiles: List<VaultProfileUi>,
     onPickProjectFolder: () -> Unit,
     onLaunch: (agent: Agent, projectPath: String, profile: VaultProfileUi?) -> Unit,
     onDismiss: () -> Unit
 ) {
     val stroke = Tokens.hairlineWidth(LocalDensity.current)
-    var selectedAgent by remember { mutableStateOf(Agent.OpenCode) }
+    var selectedAgent by remember(initialAgent) { mutableStateOf(initialAgent) }
     var customProjectPicked by remember { mutableStateOf(false) }
     var selectedProject by remember(defaultProject) { mutableStateOf(defaultProject) }
-    var selectedProfile by remember(profiles) { mutableStateOf(profiles.firstOrNull()) }
+    var selectedProfile by remember(profiles, initialProfileId) {
+        val resolved = when (initialProfileId) {
+            null -> profiles.firstOrNull()
+            GlassSettingsStore.PROFILE_NONE -> null
+            else -> profiles.firstOrNull { it.id == initialProfileId } ?: profiles.firstOrNull()
+        }
+        mutableStateOf(resolved)
+    }
     var expandProfiles by remember { mutableStateOf(false) }
     val noneLabel = stringResource(R.string.launcher_env_none)
 

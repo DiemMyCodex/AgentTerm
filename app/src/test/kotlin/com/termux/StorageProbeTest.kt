@@ -38,7 +38,10 @@ class StorageProbeTest {
         val openCodeCmd = StorageProbe.installCommand(Agent.OpenCode)
         assertTrue(openCodeCmd.contains("glibc-repo"))
         assertTrue(openCodeCmd.contains("OPENCODE_VERSION=v1.19.6"))
-        assertTrue(StorageProbe.installCommand(Agent.ClaudeCode).isNotBlank())
+        val claudeCmd = StorageProbe.installCommand(Agent.ClaudeCode)
+        assertTrue(claudeCmd.contains("claude-code-linux-arm64-2.1.337.tgz"))
+        assertTrue(claudeCmd.contains("glibc-runner"))
+        assertTrue(claudeCmd.contains("chmod 755 \"\$PREFIX/bin/claude\""))
         assertTrue(StorageProbe.installCommand(Agent.Agy).contains("antigravity.google/cli/install.sh"))
     }
 

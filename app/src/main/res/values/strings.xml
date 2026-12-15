@@ -280,6 +280,7 @@
     <string name="launcher_env_none">Default (no extra env)</string>
     <string name="launcher_launch">Launch</string>
     <string name="launcher_pick_folder">Choose folder</string>
+    <string name="launcher_folder_unsupported">Only internal storage folders are supported</string>
     <string name="vault_title">Env &amp; Key Vault</string>
     <string name="vault_glass_section">Glass theme</string>
     <string name="glass_on">On</string>
@@ -299,12 +300,14 @@
     <string name="vault_save">Save</string>
     <string name="vault_cancel">Cancel</string>
     <string name="vault_delete">Delete</string>
+    <string name="vault_no_key">No key (local)</string>
     <string name="preview_copy_path">Copy path</string>
     <string name="preview_empty_text">Empty file</string>
     <string name="preview_binary_hint">Binary or document preview unavailable</string>
     <string name="banner_storage_needed">Storage access needed</string>
     <string name="action_grant">Grant</string>
     <string name="banner_agent_missing">%1$s not installed</string>
+    <string name="action_install">Install</string>
     <string name="action_copy_install">Copy install command</string>
     <string name="action_copied">Copied</string>
     <string name="banner_battery_unrestricted">Battery restriction may drop background agents</string>

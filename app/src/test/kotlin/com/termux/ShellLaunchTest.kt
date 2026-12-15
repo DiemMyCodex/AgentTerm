@@ -4,7 +4,9 @@ import com.termux.state.Agent
 import com.termux.state.GlassMode
 import com.termux.state.GlassSettingsStore
 import com.termux.state.PtySpawner
+import com.termux.state.PtyState
 import com.termux.state.SessionRestore
+import com.termux.state.SessionUi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -47,5 +49,14 @@ class ShellLaunchTest {
         assertEquals("\u001bOD", PtySpawner.ArrowDirection.Left.sequence(appCursor = true))
         assertEquals("\u001b[C", PtySpawner.ArrowDirection.Right.sequence(appCursor = false))
         assertEquals("\u001bOC", PtySpawner.ArrowDirection.Right.sequence(appCursor = true))
+    }
+
+    @Test
+    fun formatMetricsSummarizesAliveAndTotalSessions() {
+        assertNull(SessionRestore.formatMetrics(emptyList()))
+        val s1 = SessionUi("1", Agent.OpenCode, "repo", "/sdcard/repo", PtyState.Alive)
+        val s2 = SessionUi("2", Agent.Shell, "~", homeDir, PtyState.Exited(0))
+        assertEquals("1 PTY", SessionRestore.formatMetrics(listOf(s1)))
+        assertEquals("1/2 PTY", SessionRestore.formatMetrics(listOf(s1, s2)))
     }
 }

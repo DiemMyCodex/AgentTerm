@@ -31,12 +31,15 @@ class AgentShellEnvironment(
 
         if (env["LANG"].isNullOrEmpty()) env["LANG"] = "C.UTF-8"
         if (env["TERM"].isNullOrEmpty()) env["TERM"] = "xterm-256color"
+        if (env["DISABLE_AUTOUPDATER"].isNullOrEmpty()) env["DISABLE_AUTOUPDATER"] = "1"
         if (profile != null) {
             val normalizedBase = profile.baseUrl.trimEnd('/')
-            env["OPENAI_API_KEY"] = profile.apiKey
             env["OPENAI_BASE_URL"] = normalizedBase
-            env["ANTHROPIC_API_KEY"] = profile.apiKey
             env["ANTHROPIC_BASE_URL"] = normalizedBase
+            if (profile.apiKey.isNotBlank()) {
+                env["OPENAI_API_KEY"] = profile.apiKey
+                env["ANTHROPIC_API_KEY"] = profile.apiKey
+            }
         }
         return env
     }

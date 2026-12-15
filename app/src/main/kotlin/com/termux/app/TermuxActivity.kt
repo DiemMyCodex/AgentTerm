@@ -91,8 +91,13 @@ class TermuxActivity : ComponentActivity() {
     private val folderPickerLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
     ) { treeUri ->
+        if (treeUri == null) return@registerForActivityResult
         val resolved = resolveTreePath(treeUri)
-        if (resolved != null) viewModel.addRecentProject(resolved)
+        if (resolved != null) {
+            viewModel.addRecentProject(resolved)
+        } else {
+            Toast.makeText(this, R.string.launcher_folder_unsupported, Toast.LENGTH_SHORT).show()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -125,7 +130,7 @@ class TermuxActivity : ComponentActivity() {
                     onFixBattery = { KeepAlivePolicy.requestUnrestrictedBattery(this) },
                     onToggleKeepAlive = { viewModel.setKeepAliveEnabled(!state.keepAliveEnabled) },
                     onOpenAppNetworkSettings = { KeepAlivePolicy.openAppInfoSettings(this) },
-                    onCopyInstallCommand = ::copyInstallCommand,
+                    onCopyInstallCommand = ::runOrCopyInstallCommand,
                     onDismissBanner = viewModel::dismissBanner,
                     onPickImage = ::pickAttachmentImage,
                     onPickFile = { filePickerLauncher.launch(arrayOf("*/*")) },
@@ -203,9 +208,12 @@ class TermuxActivity : ComponentActivity() {
         startActivity(intent)
     }
 
-    private fun copyInstallCommand(command: String) {
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-        cm.setPrimaryClip(ClipData.newPlainText("install_command", command))
+    private fun runOrCopyInstallCommand(command: String) {
+        if (!viewModel.runInstallCommand(command)) {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+            cm.setPrimaryClip(ClipData.newPlainText("install_command", command))
+            Toast.makeText(this, R.string.action_copied, Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun pickAttachmentImage() {

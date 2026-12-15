@@ -134,7 +134,7 @@ fun AgentTermScreen(
                     onRestartSession = onRestartSession,
                     onGrantStorage = onGrantStorage,
                     onFixBattery = onFixBattery,
-                    onCopyInstallCommand = onCopyInstallCommand,
+                    onRunInstallCommand = onCopyInstallCommand,
                     onDismissBanner = onDismissBanner,
                     onTerminalTapped = {},
                     modifier = Modifier
@@ -205,6 +205,8 @@ fun AgentTermScreen(
                         recentProjects = state.recentProjects,
                         defaultProject = state.recentProjects.firstOrNull().orEmpty(),
                         homePath = state.homePath,
+                        initialAgent = state.lastAgent,
+                        initialProfileId = state.lastProfileId,
                         profiles = state.vault.profiles,
                         onPickProjectFolder = onPickProjectFolder,
                         onLaunch = onLaunchAgent,

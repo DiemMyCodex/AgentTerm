@@ -7,6 +7,7 @@ import com.termux.ui.attach.CopyResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 
@@ -32,18 +33,20 @@ class AttachmentCoordinator(
 
     fun attachUri(session: SessionUi, uri: Uri, kind: AttachKind) {
         val attachId = UUID.randomUUID().toString()
-        val (displayName, _) = AttachmentCopier.queryDisplayNameAndSize(app, uri)
-        val copying = AttachmentUi.Copying(
-            id = attachId,
-            displayName = displayName,
-            progress = 0f,
-            kind = kind
-        )
-        updateSession(session.id) { current ->
-            current.copy(attachments = (current.attachments + copying).takeLast(MAX_CHIPS))
-        }
-
         scope.launch {
+            val (displayName, _) = withContext(Dispatchers.IO) {
+                AttachmentCopier.queryDisplayNameAndSize(app, uri)
+            }
+            val copying = AttachmentUi.Copying(
+                id = attachId,
+                displayName = displayName,
+                progress = 0f,
+                kind = kind
+            )
+            updateSession(session.id) { current ->
+                current.copy(attachments = (current.attachments + copying).takeLast(MAX_CHIPS))
+            }
+
             val result = AttachmentCopier.copyToCache(
                 context = app,
                 uri = uri,

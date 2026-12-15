@@ -23,14 +23,20 @@ class VaultCoordinator(
     fun save(id: String?, name: String, baseUrl: String, apiKey: String) {
         scope.launch {
             repo.saveProfile(id, name, baseUrl, apiKey)
-                .onSuccess { list -> updateVault { it.copy(profiles = list) } }
+                .onSuccess { list -> updateVault { it.copy(loadError = null, profiles = list) } }
+                .onFailure { err ->
+                    updateVault { it.copy(loadError = err.message ?: "Save failed") }
+                }
         }
     }
 
     fun delete(id: String) {
         scope.launch {
             repo.deleteProfile(id)
-                .onSuccess { list -> updateVault { it.copy(profiles = list) } }
+                .onSuccess { list -> updateVault { it.copy(loadError = null, profiles = list) } }
+                .onFailure { err ->
+                    updateVault { it.copy(loadError = err.message ?: "Delete failed") }
+                }
         }
     }
 

@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.termux.R
 import com.termux.state.VaultProfileUi
+import com.termux.state.VaultRepository
 import com.termux.ui.icons.Lucide
 import com.termux.ui.theme.AgentTypography
 import com.termux.ui.theme.LocalGlassTheme
@@ -88,10 +89,13 @@ fun VaultProfileEditor(
             modifier = Modifier.fillMaxWidth()
         )
 
+        val canSave = name.isNotBlank() &&
+            VaultRepository.isValidHttpUrl(baseUrl) &&
+            (apiKey.isNotBlank() || VaultRepository.isLocalEndpoint(baseUrl))
         Row(horizontalArrangement = Arrangement.spacedBy(Tokens.space8)) {
             SheetPrimaryButton(
                 text = stringResource(R.string.vault_save),
-                enabled = name.isNotBlank() && baseUrl.isNotBlank() && apiKey.isNotBlank(),
+                enabled = canSave,
                 onClick = { onSave(name.trim(), baseUrl.trim(), apiKey.trim()) },
                 modifier = Modifier.weight(1f)
             )

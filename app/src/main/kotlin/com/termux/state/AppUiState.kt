@@ -108,6 +108,8 @@ data class AppUiState(
     val sheet: SheetState? = null,
     val banner: BannerState? = null,
     val recentProjects: List<String> = emptyList(),
+    val lastAgent: Agent = Agent.OpenCode,
+    val lastProfileId: String? = null,
     val homePath: String = "",
     val glassMode: GlassMode = GlassMode.On,
     val isPowerSave: Boolean = false,
@@ -116,12 +118,14 @@ data class AppUiState(
     val batteryUnrestricted: Boolean = true,
     val fontSizeSp: Int = GlassSettingsStore.DEFAULT_FONT_SP,
     val extraKeysReloadTick: Int = 0,
-    val metricsText: String? = null,
     val vault: VaultScreenState = VaultScreenState(),
     val hapticEvent: HapticEvent? = null
 ) {
     val activeSession: SessionUi?
         get() = sessions.firstOrNull { it.id == activeId }
+
+    val metricsText: String?
+        get() = SessionRestore.formatMetrics(sessions)
 
     val effectiveGlassMode: GlassMode
         get() = GlassSettingsStore.resolveEffectiveMode(glassMode, isPowerSave)

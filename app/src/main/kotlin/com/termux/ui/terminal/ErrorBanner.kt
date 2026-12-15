@@ -20,10 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,7 +44,6 @@ import com.termux.ui.theme.Tokens
 import com.termux.ui.theme.chromeBorder
 import com.termux.ui.theme.chromeFill
 import com.termux.ui.theme.pressSpringScale
-import kotlinx.coroutines.delay
 
 @Composable
 fun ErrorBanner(
@@ -81,18 +77,10 @@ fun ActionStatusBanner(
     banner: BannerState,
     onGrantStorage: () -> Unit,
     onFixBattery: () -> Unit,
-    onCopyInstallCommand: (String) -> Unit,
+    onRunInstallCommand: (String) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var copied by remember(banner) { mutableStateOf(false) }
-    LaunchedEffect(copied) {
-        if (copied) {
-            delay(1500L)
-            copied = false
-        }
-    }
-
     when (banner) {
         is BannerState.StorageNeeded -> {
             BannerContainer(
@@ -114,12 +102,8 @@ fun ActionStatusBanner(
             BannerContainer(
                 dotColor = Tokens.statusDead,
                 message = stringResource(R.string.banner_agent_missing, agentName),
-                actionText = if (copied) stringResource(R.string.action_copied)
-                else stringResource(R.string.action_copy_install),
-                onAction = {
-                    onCopyInstallCommand(banner.installCommand)
-                    copied = true
-                },
+                actionText = stringResource(R.string.action_install),
+                onAction = { onRunInstallCommand(banner.installCommand) },
                 onDismiss = onDismiss,
                 modifier = modifier
             )

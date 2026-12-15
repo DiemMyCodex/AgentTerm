@@ -80,7 +80,7 @@ fun TerminalViewport(
     onRestartSession: () -> Unit,
     onGrantStorage: () -> Unit,
     onFixBattery: () -> Unit = {},
-    onCopyInstallCommand: (String) -> Unit,
+    onRunInstallCommand: (String) -> Unit,
     onDismissBanner: () -> Unit,
     onTerminalTapped: () -> Unit,
     modifier: Modifier = Modifier
@@ -191,7 +191,7 @@ fun TerminalViewport(
                     banner = banner,
                     onGrantStorage = onGrantStorage,
                     onFixBattery = onFixBattery,
-                    onCopyInstallCommand = onCopyInstallCommand,
+                    onRunInstallCommand = onRunInstallCommand,
                     onDismiss = onDismissBanner,
                     modifier = Modifier.align(Alignment.TopCenter)
                 )

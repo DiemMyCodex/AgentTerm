@@ -133,10 +133,16 @@ fun VaultProfileCard(
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
+            val hasKey = profile.apiKey.isNotEmpty()
+            val keyLabel = when {
+                !hasKey -> stringResource(R.string.vault_no_key)
+                revealed -> profile.apiKey
+                else -> profile.maskedKey
+            }
             Text(
-                text = if (revealed) profile.apiKey else profile.maskedKey,
+                text = keyLabel,
                 style = AgentTypography.mono.copy(fontFeatureSettings = "tnum"),
-                color = Tokens.textSecondary,
+                color = if (hasKey) Tokens.textSecondary else Tokens.textTertiary,
                 modifier = Modifier
                     .weight(1f)
                     .combinedClickable(
@@ -144,34 +150,38 @@ fun VaultProfileCard(
                         indication = null,
                         onClick = {},
                         onLongClick = {
-                            HapticCompat.longPress(view)
-                            revealed = true
+                            if (hasKey) {
+                                HapticCompat.longPress(view)
+                                revealed = true
+                            }
                         }
                     )
             )
-            val copySource = remember { MutableInteractionSource() }
-            Box(
-                modifier = Modifier
-                    .defaultMinSize(minWidth = Tokens.actionKeyMin, minHeight = Tokens.actionKeyMin)
-                    .pressSpringScale(copySource)
-                    .semantics { contentDescription = context.getString(R.string.cd_copy) }
-                    .clickable(interactionSource = copySource, indication = null, role = Role.Button) {
-                        copySensitiveKey(context, profile.apiKey)
-                        copied = true
-                        scope.launch {
-                            delay(30_000L)
-                            clearClipboardIfMatching(context, profile.apiKey)
-                        }
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Crossfade(targetState = copied, animationSpec = labelSpec, label = "copyIcon") { isCopied ->
-                    Icon(
-                        imageVector = if (isCopied) Lucide.Check else Lucide.Copy,
-                        contentDescription = null,
-                        tint = if (isCopied) Tokens.statusAlive else Tokens.textSecondary,
-                        modifier = Modifier.size(16.dp)
-                    )
+            if (hasKey) {
+                val copySource = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = Tokens.actionKeyMin, minHeight = Tokens.actionKeyMin)
+                        .pressSpringScale(copySource)
+                        .semantics { contentDescription = context.getString(R.string.cd_copy) }
+                        .clickable(interactionSource = copySource, indication = null, role = Role.Button) {
+                            copySensitiveKey(context, profile.apiKey)
+                            copied = true
+                            scope.launch {
+                                delay(30_000L)
+                                clearClipboardIfMatching(context, profile.apiKey)
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Crossfade(targetState = copied, animationSpec = labelSpec, label = "copyIcon") { isCopied ->
+                        Icon(
+                            imageVector = if (isCopied) Lucide.Check else Lucide.Copy,
+                            contentDescription = null,
+                            tint = if (isCopied) Tokens.statusAlive else Tokens.textSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
             Box(

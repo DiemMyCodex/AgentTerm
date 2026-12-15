@@ -129,6 +129,7 @@ class VaultRepository(private val context: Context) {
         private const val PREFS_FILE = "agentterm_vault"
         private const val KEY_PROFILES = "profiles_json"
         private const val TIMEOUT_MS = 8000
+        private val LOCAL_HOSTS = setOf("localhost", "127.0.0.1", "::1", "0.0.0.0")
 
         fun isValidHttpUrl(raw: String): Boolean {
             val trimmed = raw.trim()
@@ -142,12 +143,8 @@ class VaultRepository(private val context: Context) {
             if (!isValidHttpUrl(raw)) return false
             val host = runCatching { URI(raw.trim()).host?.lowercase(Locale.US) }.getOrNull()
                 ?.trim('[', ']') ?: return false
-            if (host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "0.0.0.0") {
-                return true
-            }
-            if (host.endsWith(".local") || host.startsWith("10.") || host.startsWith("192.168.")) {
-                return true
-            }
+            if (host in LOCAL_HOSTS || host.endsWith(".local")) return true
+            if (host.startsWith("10.") || host.startsWith("192.168.")) return true
             return isPrivate172(host)
         }
 

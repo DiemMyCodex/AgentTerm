@@ -214,6 +214,7 @@ private fun StartingOverlay(agent: Agent) {
         Agent.OpenCode -> stringResource(R.string.agent_opencode)
         Agent.ClaudeCode -> stringResource(R.string.agent_claude_code)
         Agent.Agy -> stringResource(R.string.agent_agy)
+        Agent.Codex -> stringResource(R.string.agent_codex)
         Agent.Shell -> stringResource(R.string.agent_shell)
     }
     Box(

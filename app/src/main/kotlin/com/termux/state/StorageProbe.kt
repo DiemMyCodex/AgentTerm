@@ -80,6 +80,7 @@ object StorageProbe {
                 CLAUDE_LAUNCHER
             ).joinToString(" && ")
             Agent.Agy -> "$mirror && $upgrade && apt install -y curl && curl -fsSL https://antigravity.google/cli/install.sh | bash"
+            Agent.Codex -> "$mirror && $upgrade && apt install -y codex"
             Agent.Shell -> ""
         }
     }

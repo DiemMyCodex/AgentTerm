@@ -239,6 +239,7 @@
     <string name="agent_opencode">OpenCode</string>
     <string name="agent_claude_code">Claude Code</string>
     <string name="agent_agy">Agy</string>
+    <string name="agent_codex">Codex</string>
     <string name="agent_shell">Terminal</string>
     <string name="starting_agent">Starting %1$s</string>
     <string name="empty_title">No active session</string>

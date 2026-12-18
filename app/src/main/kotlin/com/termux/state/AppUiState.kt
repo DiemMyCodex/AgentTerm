@@ -6,6 +6,7 @@ enum class Agent(val command: String, val labelResName: String) {
     OpenCode("opencode", "agent_opencode"),
     ClaudeCode("claude", "agent_claude_code"),
     Agy("agy", "agent_agy"),
+    Codex("codex", "agent_codex"),
     Shell("bash", "agent_shell")
 }
 

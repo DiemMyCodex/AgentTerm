@@ -43,6 +43,7 @@ class StorageProbeTest {
         assertTrue(claudeCmd.contains("glibc-runner"))
         assertTrue(claudeCmd.contains("chmod 755 \"\$PREFIX/bin/claude\""))
         assertTrue(StorageProbe.installCommand(Agent.Agy).contains("antigravity.google/cli/install.sh"))
+        assertTrue(StorageProbe.installCommand(Agent.Codex).contains("apt install -y codex"))
     }
 
     @Test

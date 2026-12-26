@@ -14,15 +14,20 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.termux.state.AccentPreset
 import com.termux.state.GlassMode
+import com.termux.state.TerminalScheme
 
 @Immutable
 data class GlassThemeState(
     val requestedMode: GlassMode = GlassMode.On,
     val effectiveMode: GlassMode = GlassMode.On,
-    val windowBlurActive: Boolean = false
+    val windowBlurActive: Boolean = false,
+    val accentPreset: AccentPreset = AccentPreset.Cobalt,
+    val terminalScheme: TerminalScheme = TerminalScheme.Obsidian
 ) {
     val isGlass: Boolean get() = effectiveMode != GlassMode.Off
+    val accent: AccentColors get() = Tokens.accentColors(accentPreset)
 }
 
 val LocalGlassTheme = staticCompositionLocalOf { GlassThemeState() }
@@ -33,8 +38,16 @@ fun GlassThemeState.pillRadius(): Dp = if (isGlass) Tokens.radiusGlassPill else 
 fun GlassThemeState.sheetTopRadius(): Dp = if (isGlass) Tokens.radiusGlassSheetTop else Tokens.radiusSheetTop
 fun GlassThemeState.chromeFill(): Color = if (isGlass) Tokens.glassRegularFill else Tokens.surface
 fun GlassThemeState.chromeBorder(): Color = if (isGlass) Tokens.glassRegularRim else Tokens.hairline
-fun GlassThemeState.viewportFill(): Color = if (isGlass) Tokens.glassViewport else Tokens.canvas
-fun GlassThemeState.launchFill(): Color = if (isGlass) Tokens.glassLaunchFill else Tokens.accent
+fun GlassThemeState.accentColor(): Color = accent.primary
+fun GlassThemeState.accentBorderColor(): Color = accent.border
+fun GlassThemeState.onAccentColor(): Color = accent.onAccent
+
+fun GlassThemeState.viewportFill(): Color {
+    val schemeBg = Tokens.terminalPalette(terminalScheme).background
+    return if (isGlass) schemeBg.copy(alpha = Tokens.glassViewport.alpha) else schemeBg
+}
+
+fun GlassThemeState.launchFill(): Color = if (isGlass) accent.launchFill else accent.primary
 
 fun GlassThemeState.sheetFill(): Color = when {
     !isGlass -> Tokens.surface
@@ -109,7 +122,7 @@ fun Modifier.glassThinSurface(
         .background(fill)
         .let { if (glass.isGlass) it.background(thinSheenBrush) else it }
     return when {
-        selected -> clipped.border(width = 1.dp, color = Tokens.accentBorder, shape = shape)
+        selected -> clipped.border(width = 1.dp, color = glass.accentBorderColor(), shape = shape)
         glass.isGlass -> clipped.border(width = 1.dp, brush = thinSpecularRim, shape = shape)
         else -> clipped.border(width = solidStroke, color = Tokens.hairline, shape = shape)
     }

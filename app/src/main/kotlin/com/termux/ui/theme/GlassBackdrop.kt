@@ -7,6 +7,7 @@ import android.graphics.RadialGradient
 import android.graphics.Shader
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -17,6 +18,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import com.termux.state.AccentPreset
+import com.termux.state.TerminalScheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.max
@@ -25,25 +28,34 @@ import kotlin.math.max
  * Generates and caches a 1/4-resolution static ambient backdrop bitmap on Dispatchers.Default.
  */
 object GlassBackdropRenderer {
+    private data class CacheKey(val w: Int, val h: Int, val accent: AccentPreset, val scheme: TerminalScheme)
+
     @Volatile
-    private var cachedKey: Pair<Int, Int>? = null
+    private var cachedKey: CacheKey? = null
 
     @Volatile
     private var cachedBitmap: ImageBitmap? = null
 
-    fun getOrRender(fullWidthPx: Int, fullHeightPx: Int): ImageBitmap {
+    fun getOrRender(
+        fullWidthPx: Int,
+        fullHeightPx: Int,
+        accent: AccentPreset = AccentPreset.Cobalt,
+        scheme: TerminalScheme = TerminalScheme.Obsidian
+    ): ImageBitmap {
         val w = (fullWidthPx / 4).coerceIn(64, 640)
         val h = (fullHeightPx / 4).coerceIn(64, 1024)
-        val key = w to h
+        val key = CacheKey(w, h, accent, scheme)
         cachedBitmap?.let { if (cachedKey == key) return it }
 
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        canvas.drawColor(Tokens.backdropBase.toArgb())
+        val base = if (scheme == TerminalScheme.Obsidian) Tokens.backdropBase else Tokens.terminalPalette(scheme).background
+        canvas.drawColor(base.toArgb())
 
         val ref = max(w, h).toFloat()
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
-        drawBlob(canvas, paint, w * 0.20f, h * 0.12f, ref * 0.55f, Tokens.backdropBlobBlue.toArgb())
+        val primaryBlob = Tokens.backdropPrimaryBlob(accent).toArgb()
+        drawBlob(canvas, paint, w * 0.20f, h * 0.12f, ref * 0.55f, primaryBlob)
         drawBlob(canvas, paint, w * 0.85f, h * 0.35f, ref * 0.45f, Tokens.backdropBlobCyan.toArgb())
         drawBlob(canvas, paint, w * 0.30f, h * 0.85f, ref * 0.60f, Tokens.backdropBlobViolet.toArgb())
         applyFrostedMicroGrain(bmp)
@@ -100,28 +112,29 @@ object GlassBackdropRenderer {
 @Composable
 fun GlassBackdropLayer(
     glassEnabled: Boolean,
+    accentPreset: AccentPreset = AccentPreset.Cobalt,
+    terminalScheme: TerminalScheme = TerminalScheme.Obsidian,
     modifier: Modifier = Modifier
 ) {
+    val baseBg = Tokens.terminalPalette(terminalScheme).background
     if (!glassEnabled) {
-        androidx.compose.foundation.layout.Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(Tokens.canvas)
-        )
+        Box(modifier = modifier.fillMaxSize().background(baseBg))
         return
     }
 
     val density = LocalDensity.current
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Tokens.backdropBase)
-    ) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize().background(baseBg)) {
         val widthPx = with(density) { maxWidth.toPx().toInt().coerceAtLeast(1) }
         val heightPx = with(density) { maxHeight.toPx().toInt().coerceAtLeast(1) }
-        val image = produceState<ImageBitmap?>(initialValue = null, widthPx, heightPx) {
+        val image = produceState<ImageBitmap?>(
+            initialValue = null,
+            widthPx,
+            heightPx,
+            accentPreset,
+            terminalScheme
+        ) {
             value = withContext(Dispatchers.Default) {
-                GlassBackdropRenderer.getOrRender(widthPx, heightPx)
+                GlassBackdropRenderer.getOrRender(widthPx, heightPx, accentPreset, terminalScheme)
             }
         }.value
 

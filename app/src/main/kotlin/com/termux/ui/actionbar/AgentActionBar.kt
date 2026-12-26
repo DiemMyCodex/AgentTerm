@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.state.CtrlMode
 import com.termux.ui.attach.AttachButton
-import com.termux.ui.icons.Lucide
+import com.termux.ui.icons.AgentIcons
 import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
 import com.termux.ui.theme.chromeBorder
@@ -44,7 +44,7 @@ private data class KeySpec(
     val description: String,
     val onAction: () -> Unit,
     val onLongPressAction: (() -> Unit)? = null,
-    val isCtrl: Boolean = false
+    val emphasis: KeyEmphasis = KeyEmphasis.None
 )
 
 @Composable
@@ -56,12 +56,10 @@ fun AgentActionBar(
     onSendEscape: () -> Unit,
     onSendTab: () -> Unit,
     onSendCtrlC: () -> Unit,
-    onSendUp: () -> Unit,
-    onSendDown: () -> Unit,
-    onSendLeft: () -> Unit = {},
-    onSendRight: () -> Unit = {},
     onSendSlash: () -> Unit,
-    onPaste: () -> Unit,
+    onSendEnter: () -> Unit = {},
+    trayOpen: Boolean = false,
+    onToggleTray: () -> Unit = {},
     modifier: Modifier = Modifier,
     ctrlMode: CtrlMode = CtrlMode.Off,
     onCtrlTap: () -> Unit = {},
@@ -77,31 +75,12 @@ fun AgentActionBar(
     val ctrlLabel = stringResource(R.string.action_ctrl)
     val ctrlCLabel = stringResource(R.string.action_ctrl_c)
     val slashLabel = stringResource(R.string.action_slash)
+    val ctrlEmphasis = when (ctrlMode) {
+        CtrlMode.Once -> KeyEmphasis.Latched
+        CtrlMode.Locked -> KeyEmphasis.Locked
+        CtrlMode.Off -> KeyEmphasis.None
+    }
     val keys = listOf(
-        KeySpec(
-            "left",
-            icon = Lucide.ArrowLeft,
-            description = stringResource(R.string.cd_arrow_left),
-            onAction = onSendLeft
-        ),
-        KeySpec(
-            "right",
-            icon = Lucide.ArrowRight,
-            description = stringResource(R.string.cd_arrow_right),
-            onAction = onSendRight
-        ),
-        KeySpec(
-            "up",
-            icon = Lucide.ArrowUp,
-            description = stringResource(R.string.cd_arrow_up),
-            onAction = onSendUp
-        ),
-        KeySpec(
-            "down",
-            icon = Lucide.ArrowDown,
-            description = stringResource(R.string.cd_arrow_down),
-            onAction = onSendDown
-        ),
         KeySpec("esc", label = escLabel, description = escLabel, onAction = onSendEscape),
         KeySpec("tab", label = tabLabel, description = tabLabel, onAction = onSendTab),
         KeySpec(
@@ -110,11 +89,23 @@ fun AgentActionBar(
             description = stringResource(R.string.cd_ctrl),
             onAction = onCtrlTap,
             onLongPressAction = onCtrlLongPress,
-            isCtrl = true
+            emphasis = ctrlEmphasis
         ),
         KeySpec("ctrl_c", label = ctrlCLabel, description = ctrlCLabel, onAction = onSendCtrlC),
         KeySpec("slash", label = slashLabel, description = slashLabel, onAction = onSendSlash),
-        KeySpec("paste", icon = Lucide.ClipboardPaste, description = stringResource(R.string.cd_paste), onAction = onPaste)
+        KeySpec(
+            "enter",
+            icon = AgentIcons.Enter,
+            description = stringResource(R.string.cd_enter),
+            onAction = onSendEnter
+        ),
+        KeySpec(
+            "more",
+            icon = AgentIcons.MoreGrid,
+            description = stringResource(R.string.cd_action_tray),
+            onAction = onToggleTray,
+            emphasis = if (trayOpen) KeyEmphasis.Latched else KeyEmphasis.None
+        )
     )
     val fitWidth = Tokens.actionKeyMin * (keys.size + 1) + Tokens.space4 * 2
 
@@ -162,10 +153,10 @@ fun AgentActionBar(
                             label = spec.label,
                             icon = spec.icon,
                             description = spec.description,
-                            enabled = hasActiveSession,
+                            enabled = hasActiveSession || spec.id == "more",
                             onAction = spec.onAction,
                             onLongPressAction = spec.onLongPressAction,
-                            emphasis = emphasisFor(spec, ctrlMode),
+                            emphasis = spec.emphasis,
                             modifier = keyModifier
                         )
                     }
@@ -190,10 +181,10 @@ fun AgentActionBar(
                             label = spec.label,
                             icon = spec.icon,
                             description = spec.description,
-                            enabled = hasActiveSession,
+                            enabled = hasActiveSession || spec.id == "more",
                             onAction = spec.onAction,
                             onLongPressAction = spec.onLongPressAction,
-                            emphasis = emphasisFor(spec, ctrlMode),
+                            emphasis = spec.emphasis,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -201,13 +192,6 @@ fun AgentActionBar(
             }
         }
     }
-}
-
-private fun emphasisFor(spec: KeySpec, ctrlMode: CtrlMode): KeyEmphasis = when {
-    !spec.isCtrl -> KeyEmphasis.None
-    ctrlMode == CtrlMode.Once -> KeyEmphasis.Latched
-    ctrlMode == CtrlMode.Locked -> KeyEmphasis.Locked
-    else -> KeyEmphasis.None
 }
 
 private fun Modifier.rightEdgeFade(): Modifier = this

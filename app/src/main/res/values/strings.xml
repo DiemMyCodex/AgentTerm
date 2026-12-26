@@ -324,5 +324,33 @@
     <string name="keep_alive_battery_restricted">Battery: Restricted by system</string>
     <string name="keep_alive_fix_battery">Unrestrict battery</string>
     <string name="keep_alive_network_settings">App data &amp; ROM settings</string>
+    <string name="cd_session_switcher">Open session switcher</string>
+    <string name="cd_open_settings">Open settings</string>
+    <string name="cd_enter">Enter</string>
+    <string name="cd_action_tray">More keys and snippets</string>
+    <string name="action_shift_tab">S-TAB</string>
+    <string name="action_home">HOME</string>
+    <string name="action_end">END</string>
+    <string name="action_open_launcher">Custom launch</string>
+    <string name="dashboard_quick_launch">Quick launch</string>
+    <string name="agent_status_installed">Installed</string>
+    <string name="agent_status_missing">Missing</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_vault_row_count">Env &amp; Key Vault (%1$d)</string>
+    <string name="settings_accent_section">Accent color</string>
+    <string name="settings_terminal_theme_section">Terminal theme</string>
+    <string name="settings_font_size">Terminal font size</string>
+    <string name="settings_about_sub">Native ARM64 AI agent terminal</string>
+    <string name="switcher_title">Sessions (%1$d)</string>
+    <string name="switcher_close_all">Close all</string>
+    <string name="switcher_duplicate">Duplicate</string>
+    <string name="pty_status_running">Running</string>
+    <string name="pty_status_starting">Starting</string>
+    <string name="tray_snippets_title">Quick snippets</string>
+    <string name="tray_edit">Edit</string>
+    <string name="tray_done">Done</string>
+    <string name="tray_add">Add</string>
+    <string name="snippet_label_hint">Label</string>
+    <string name="snippet_command_hint">Command</string>
 
 </resources>

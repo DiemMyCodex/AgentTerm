@@ -4,29 +4,26 @@ import android.content.Context
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.inputmethod.InputMethodManager
-import androidx.compose.ui.graphics.toArgb
 import com.termux.shared.termux.extrakeys.SpecialButton
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties
+import com.termux.state.AccentPreset
 import com.termux.state.GlassSettingsStore
+import com.termux.state.TerminalScheme
 import com.termux.terminal.TerminalColors
 import com.termux.terminal.TerminalSession
-import com.termux.terminal.TextStyle
-import com.termux.ui.theme.Tokens
 import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
 
-fun applySessionPalette(colors: TerminalColors?) {
-    colors ?: return
-    colors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND] = Tokens.canvas.toArgb()
-    colors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND] = Tokens.textPrimary.toArgb()
-    colors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR] = Tokens.accent.toArgb()
-}
+fun applySessionPalette(
+    colors: TerminalColors?,
+    scheme: TerminalScheme = TerminalScheme.Obsidian,
+    accent: AccentPreset = AccentPreset.Cobalt
+) = TerminalPalette.apply(colors, scheme, accent)
 
-fun applyDefaultTerminalPalette() {
-    TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_BACKGROUND] = Tokens.canvas.toArgb()
-    TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_FOREGROUND] = Tokens.textPrimary.toArgb()
-    TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_CURSOR] = Tokens.accent.toArgb()
-}
+fun applyDefaultTerminalPalette(
+    scheme: TerminalScheme = TerminalScheme.Obsidian,
+    accent: AccentPreset = AccentPreset.Cobalt
+) = TerminalPalette.applyDefault(scheme, accent)
 
 class AgentTerminalViewClient(
     private val context: Context,
@@ -111,7 +108,7 @@ class AgentTerminalViewClient(
     override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean = false
 
     override fun onEmulatorSet() {
-        applySessionPalette(terminalView.mEmulator?.mColors)
+        applySessionPalette(terminalView.mEmulator?.mColors, holder.terminalScheme, holder.accentPreset)
     }
 
     override fun logError(tag: String?, message: String?) = Unit

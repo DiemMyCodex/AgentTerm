@@ -5,11 +5,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.ui.graphics.graphicsLayer
-import com.termux.ui.theme.MotionTokens
-import com.termux.ui.theme.breathingPulse
-import com.termux.ui.theme.pressSpringScale
-import com.termux.ui.theme.staggeredEntrance
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -46,15 +43,21 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
-import com.termux.state.Agent
+import com.termux.state.AgentCatalog
 import com.termux.state.PtyState
 import com.termux.state.SessionUi
+import com.termux.ui.icons.AgentIcons
 import com.termux.ui.sheets.isAnimatorEnabled
 import com.termux.ui.theme.AgentTypography
 import com.termux.ui.theme.HapticCompat
 import com.termux.ui.theme.LocalGlassTheme
+import com.termux.ui.theme.MotionTokens
 import com.termux.ui.theme.Tokens
+import com.termux.ui.theme.accentBorderColor
+import com.termux.ui.theme.breathingPulse
 import com.termux.ui.theme.pillRadius
+import com.termux.ui.theme.pressSpringScale
+import com.termux.ui.theme.staggeredEntrance
 import com.termux.ui.theme.topHighlight
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -74,13 +77,9 @@ fun SessionPill(
     val animate = remember(context) { isAnimatorEnabled(context) }
     var showMenu by remember { mutableStateOf(false) }
 
-    val agentLabel = when (session.agent) {
-        Agent.OpenCode -> stringResource(R.string.agent_opencode)
-        Agent.ClaudeCode -> stringResource(R.string.agent_claude_code)
-        Agent.Agy -> stringResource(R.string.agent_agy)
-        Agent.Codex -> stringResource(R.string.agent_codex)
-        Agent.Shell -> stringResource(R.string.agent_shell)
-    }
+    val defaultLabel = stringResource(AgentCatalog.labelRes(session.agent))
+    val pillLabel = session.displayTitle(defaultLabel)
+    val agentTint = Tokens.agentColor(session.agent)
 
     val dotColor = when (session.pty) {
         PtyState.Alive -> Tokens.statusAlive
@@ -97,7 +96,7 @@ fun SessionPill(
     val activeBg = if (glass.isGlass) Tokens.glassPressedOverlay.compositeOver(Tokens.glassThinFill) else Tokens.elevated
     val inactiveBg = if (glass.isGlass) Tokens.glassThinFill else Tokens.surface
     val borderColor by animateColorAsState(
-        targetValue = if (active) Tokens.accentBorder else inactiveRim,
+        targetValue = if (active) glass.accentBorderColor() else inactiveRim,
         animationSpec = colorSpec,
         label = "pillBorder"
     )
@@ -109,7 +108,6 @@ fun SessionPill(
 
     val shape = RoundedCornerShape(glass.pillRadius())
     val borderWidth = if (active || glass.isGlass) 1.dp else stroke
-
     val interactionSource = remember { MutableInteractionSource() }
     val selectScale by animateFloatAsState(
         targetValue = if (active) 1f else 0.96f,
@@ -141,16 +139,20 @@ fun SessionPill(
         ) {
             val pillMod = Modifier
                 .height(Tokens.pillHeight)
-                .widthIn(max = if (active) 184.dp else 140.dp)
+                .widthIn(max = if (active) 196.dp else 148.dp)
                 .clip(shape)
                 .background(bgColor)
                 .border(width = borderWidth, color = borderColor, shape = shape)
                 .let { if (glass.isGlass) it.topHighlight(Tokens.glassThinHighlight) else it }
                 .padding(horizontal = Tokens.space12)
-            Row(
-                modifier = pillMod,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(modifier = pillMod, verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = AgentIcons.forAgent(session.agent),
+                    contentDescription = null,
+                    tint = if (active) agentTint else Tokens.textTertiary,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
                 Box(
                     modifier = Modifier
                         .size(Tokens.ptyDotSize)
@@ -158,18 +160,16 @@ fun SessionPill(
                         .clip(CircleShape)
                         .background(dotColor)
                 )
-                Spacer(modifier = Modifier.width(Tokens.space8))
+                Spacer(modifier = Modifier.width(6.dp))
+                val labelText = if (active || !session.customTitle.isNullOrBlank()) pillLabel else "$pillLabel $index"
                 Text(
-                    text = if (active) agentLabel else "$agentLabel $index",
-                    style = if (active) {
-                        AgentTypography.label
-                    } else {
-                        AgentTypography.label.copy(fontFeatureSettings = "tnum")
-                    },
+                    text = labelText,
+                    style = AgentTypography.label.copy(fontFeatureSettings = "tnum"),
                     color = if (active) Tokens.textPrimary else Tokens.textSecondary,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                if (active && session.projectName.isNotEmpty()) {
+                if (active && session.projectName.isNotEmpty() && session.customTitle.isNullOrBlank()) {
                     Spacer(modifier = Modifier.width(Tokens.space8))
                     Text(
                         text = session.projectName,
@@ -177,7 +177,7 @@ fun SessionPill(
                         color = Tokens.textTertiary,
                         maxLines = 1,
                         overflow = TextOverflow.MiddleEllipsis,
-                        modifier = Modifier.widthIn(max = 96.dp)
+                        modifier = Modifier.widthIn(max = 84.dp)
                     )
                 }
             }

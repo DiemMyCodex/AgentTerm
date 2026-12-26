@@ -64,6 +64,7 @@ import com.termux.ui.theme.Tokens
 import com.termux.ui.theme.chipRadius
 import com.termux.ui.theme.glassThickSurface
 import com.termux.ui.theme.launchFill
+import com.termux.ui.theme.onAccentColor
 import com.termux.ui.theme.sheetTopRadius
 import com.termux.ui.theme.topHighlight
 import kotlinx.coroutines.launch
@@ -279,7 +280,7 @@ fun SheetPrimaryButton(
             Text(
                 text = currentLabel,
                 style = AgentTypography.label,
-                color = if (enabled) Tokens.onAccent else Tokens.textTertiary
+                color = if (enabled) glass.onAccentColor() else Tokens.textTertiary
             )
         }
     }

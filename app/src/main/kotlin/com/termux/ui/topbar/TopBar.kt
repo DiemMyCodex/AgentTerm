@@ -1,16 +1,13 @@
 package com.termux.ui.topbar
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,15 +18,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -40,12 +39,11 @@ import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.state.Agent
 import com.termux.state.SessionUi
+import com.termux.ui.icons.AgentIcons
 import com.termux.ui.icons.Lucide
-import com.termux.ui.sheets.isAnimatorEnabled
 import com.termux.ui.theme.AgentTypography
 import com.termux.ui.theme.HapticCompat
 import com.termux.ui.theme.LocalGlassTheme
-import com.termux.ui.theme.MotionTokens
 import com.termux.ui.theme.Tokens
 import com.termux.ui.theme.chromeBorder
 import com.termux.ui.theme.glassChromeBar
@@ -55,33 +53,22 @@ import com.termux.ui.theme.pressSpringScale
 fun TopBar(
     sessions: List<SessionUi>,
     activeId: String?,
-    metricsText: String?,
     onSelectSession: (String) -> Unit,
     onCloseSession: (String) -> Unit,
     onOpenLauncher: () -> Unit,
-    onOpenVault: () -> Unit,
+    onOpenSwitcher: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     onQuickLaunchShell: () -> Unit = {},
-    keepAliveEnabled: Boolean = true,
-    wakeLockHeld: Boolean = false,
-    batteryUnrestricted: Boolean = true,
-    onShieldClick: () -> Unit = onOpenVault
+    needsBatteryAttention: Boolean = false
 ) {
-    val context = LocalContext.current
     val density = LocalDensity.current
     val glass = LocalGlassTheme.current
     val view = LocalView.current
     val stroke = Tokens.hairlineWidth(density)
-    val animate = remember(context) { isAnimatorEnabled(context) }
     val newSessionDesc = stringResource(R.string.cd_new_session)
-    val vaultDesc = stringResource(R.string.cd_open_vault)
-    val shieldDesc = stringResource(R.string.cd_keep_alive_shield)
-    val shieldTint = when {
-        !keepAliveEnabled -> Tokens.textTertiary
-        !batteryUnrestricted -> Tokens.statusWarn
-        wakeLockHeld -> Tokens.statusAlive
-        else -> Tokens.accent
-    }
+    val switcherDesc = stringResource(R.string.cd_session_switcher)
+    val settingsDesc = stringResource(R.string.cd_open_settings)
     val ordinals = remember(sessions) {
         val seen = mutableMapOf<Agent, Int>()
         sessions.associate { session ->
@@ -97,15 +84,33 @@ fun TopBar(
             .glassChromeBar(glass)
             .statusBarsPadding()
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val showMetrics = metricsText != null && maxWidth >= 400.dp
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(Tokens.topBarHeight),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(Tokens.topBarHeight),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (sessions.isEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = Tokens.screenHorizontal),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Tokens.space8)
+                ) {
+                    Icon(
+                        imageVector = Lucide.Terminal,
+                        contentDescription = null,
+                        tint = glass.accent.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.application_name),
+                        style = AgentTypography.label,
+                        color = Tokens.textPrimary
+                    )
+                }
+            } else {
                 LazyRow(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = Tokens.screenHorizontal),
@@ -122,40 +127,31 @@ fun TopBar(
                         )
                     }
                 }
-
-                if (showMetrics && metricsText != null) {
-                    Text(
-                        text = metricsText,
-                        style = AgentTypography.caption,
-                        color = Tokens.textTertiary,
-                        modifier = Modifier.padding(end = Tokens.space8)
-                    )
-                }
-
-                TopBarIconButton(
-                    icon = if (keepAliveEnabled && !batteryUnrestricted) Lucide.ShieldAlert else Lucide.Shield,
-                    description = shieldDesc,
-                    tint = shieldTint,
-                    animateIconSwap = animate,
-                    onClick = onShieldClick
-                )
-
-                TopBarIconButton(
-                    icon = Lucide.Key,
-                    description = vaultDesc,
-                    onClick = onOpenVault
-                )
-
-                TopBarIconButton(
-                    icon = Lucide.Plus,
-                    description = newSessionDesc,
-                    onClick = onOpenLauncher,
-                    onLongClick = {
-                        HapticCompat.confirm(view)
-                        onQuickLaunchShell()
-                    }
-                )
             }
+
+            TopBarActionButton(
+                icon = AgentIcons.Layers,
+                description = switcherDesc,
+                badgeCount = if (sessions.isNotEmpty()) sessions.size else null,
+                onClick = onOpenSwitcher
+            )
+
+            TopBarActionButton(
+                icon = Lucide.Plus,
+                description = newSessionDesc,
+                onClick = onOpenLauncher,
+                onLongClick = {
+                    HapticCompat.confirm(view)
+                    onQuickLaunchShell()
+                }
+            )
+
+            TopBarActionButton(
+                icon = AgentIcons.Sliders,
+                description = settingsDesc,
+                showWarnDot = needsBatteryAttention,
+                onClick = onOpenSettings
+            )
         }
 
         Box(
@@ -169,13 +165,14 @@ fun TopBar(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TopBarIconButton(
+private fun TopBarActionButton(
     icon: ImageVector,
     description: String,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     tint: Color = Tokens.textSecondary,
-    animateIconSwap: Boolean = false
+    badgeCount: Int? = null,
+    showWarnDot: Boolean = false
 ) {
     val interaction = remember { MutableInteractionSource() }
     val clickMod = if (onLongClick != null) {
@@ -202,16 +199,38 @@ private fun TopBarIconButton(
             .then(clickMod),
         contentAlignment = Alignment.Center
     ) {
-        Crossfade(
-            targetState = icon to tint,
-            animationSpec = if (animateIconSwap) tween(160, easing = MotionTokens.easeOut) else snap(),
-            label = "topBarIconSwap"
-        ) { (currentIcon, currentTint) ->
-            Icon(
-                imageVector = currentIcon,
-                contentDescription = null,
-                tint = currentTint,
-                modifier = Modifier.size(Tokens.iconSize)
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(Tokens.iconSize)
+        )
+        if (badgeCount != null && badgeCount > 0) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 8.dp, end = 6.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Tokens.elevated)
+                    .border(0.5.dp, Tokens.glassThinRim, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (badgeCount > 9) "9+" else badgeCount.toString(),
+                    style = AgentTypography.monoMicro,
+                    color = Tokens.textPrimary
+                )
+            }
+        }
+        if (showWarnDot) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 11.dp, end = 10.dp)
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(Tokens.statusWarn)
             )
         }
     }

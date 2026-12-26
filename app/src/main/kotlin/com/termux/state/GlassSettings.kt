@@ -11,31 +11,42 @@ enum class GlassMode {
 }
 
 /**
- * Persists Glass theme mode and terminal pinch font size cleanly.
+ * Persists Glass theme mode, accents, terminal scheme, font size, and quick launch prefs.
  */
 class GlassSettingsStore(private val context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val snippetsStore = SnippetsStore(context)
 
     fun loadGlassMode(): GlassMode {
         val raw = prefs.getString(KEY_GLASS_MODE, GlassMode.On.name)
         return GlassMode.entries.firstOrNull { it.name == raw } ?: GlassMode.On
     }
 
-    fun saveGlassMode(mode: GlassMode) {
-        prefs.edit().putString(KEY_GLASS_MODE, mode.name).apply()
+    fun saveGlassMode(mode: GlassMode) = prefs.edit().putString(KEY_GLASS_MODE, mode.name).apply()
+
+    fun loadAccentPreset(): AccentPreset {
+        val raw = prefs.getString(KEY_ACCENT_PRESET, AccentPreset.Cobalt.name)
+        return AccentPreset.entries.firstOrNull { it.name == raw } ?: AccentPreset.Cobalt
     }
+
+    fun saveAccentPreset(preset: AccentPreset) = prefs.edit().putString(KEY_ACCENT_PRESET, preset.name).apply()
+
+    fun loadTerminalScheme(): TerminalScheme {
+        val raw = prefs.getString(KEY_TERMINAL_SCHEME, TerminalScheme.Obsidian.name)
+        return TerminalScheme.entries.firstOrNull { it.name == raw } ?: TerminalScheme.Obsidian
+    }
+
+    fun saveTerminalScheme(scheme: TerminalScheme) = prefs.edit().putString(KEY_TERMINAL_SCHEME, scheme.name).apply()
 
     fun loadFontSizeSp(): Int = prefs.getInt(KEY_FONT_SIZE_SP, DEFAULT_FONT_SP).coerceIn(MIN_FONT_SP, MAX_FONT_SP)
 
-    fun saveFontSizeSp(sp: Int) {
-        prefs.edit().putInt(KEY_FONT_SIZE_SP, sp.coerceIn(MIN_FONT_SP, MAX_FONT_SP)).apply()
-    }
+    fun saveFontSizeSp(sp: Int) = prefs.edit().putInt(KEY_FONT_SIZE_SP, sp.coerceIn(MIN_FONT_SP, MAX_FONT_SP)).apply()
 
     fun loadKeepAliveEnabled(): Boolean = prefs.getBoolean(KEY_KEEP_ALIVE_ENABLED, true)
 
-    fun saveKeepAliveEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_KEEP_ALIVE_ENABLED, enabled).apply()
-    }
+    fun saveKeepAliveEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_KEEP_ALIVE_ENABLED, enabled).apply()
+
+    fun saveSnippets(items: List<SnippetItem>) = snippetsStore.save(items)
 
     fun loadRecentProjects(defaults: List<String>): List<String> {
         val raw = prefs.getString(KEY_RECENT_PROJECTS, null) ?: return defaults
@@ -61,15 +72,12 @@ class GlassSettingsStore(private val context: Context) {
         return Agent.entries.firstOrNull { it.name == raw } ?: Agent.OpenCode
     }
 
-    fun saveLastAgent(agent: Agent) {
-        prefs.edit().putString(KEY_LAST_AGENT, agent.name).apply()
-    }
+    fun saveLastAgent(agent: Agent) = prefs.edit().putString(KEY_LAST_AGENT, agent.name).apply()
 
     fun loadLastProfileId(): String? = prefs.getString(KEY_LAST_PROFILE_ID, null)
 
-    fun saveLastProfileId(profileId: String?) {
+    fun saveLastProfileId(profileId: String?) =
         prefs.edit().putString(KEY_LAST_PROFILE_ID, profileId ?: PROFILE_NONE).apply()
-    }
 
     fun buildInitialUiState(defaultProjects: List<String>, homePath: String): AppUiState = AppUiState(
         recentProjects = loadRecentProjects(defaultProjects),
@@ -77,6 +85,9 @@ class GlassSettingsStore(private val context: Context) {
         lastProfileId = loadLastProfileId(),
         homePath = homePath,
         glassMode = loadGlassMode(),
+        accentPreset = loadAccentPreset(),
+        terminalScheme = loadTerminalScheme(),
+        snippets = snippetsStore.load(),
         isPowerSave = isPowerSave(context),
         keepAliveEnabled = loadKeepAliveEnabled(),
         batteryUnrestricted = KeepAlivePolicy.isIgnoringBatteryOptimizations(context),
@@ -86,12 +97,14 @@ class GlassSettingsStore(private val context: Context) {
     companion object {
         private const val PREFS_NAME = "agentterm_ui_prefs"
         private const val KEY_GLASS_MODE = "glass_mode"
+        private const val KEY_ACCENT_PRESET = "accent_preset"
+        private const val KEY_TERMINAL_SCHEME = "terminal_scheme"
         private const val KEY_FONT_SIZE_SP = "terminal_font_sp"
         private const val KEY_KEEP_ALIVE_ENABLED = "keep_alive_enabled"
         private const val KEY_RECENT_PROJECTS = "recent_projects_json"
         private const val KEY_LAST_AGENT = "last_agent"
         private const val KEY_LAST_PROFILE_ID = "last_profile_id"
-        private const val MAX_RECENT_PROJECTS = 3
+        private const val MAX_RECENT_PROJECTS = 4
         const val PROFILE_NONE = ""
         const val MIN_FONT_SP = 8
         const val MAX_FONT_SP = 28

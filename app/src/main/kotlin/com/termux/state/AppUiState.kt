@@ -63,6 +63,8 @@ sealed interface AttachmentUi {
 sealed interface SheetState {
     data object Launcher : SheetState
     data object Vault : SheetState
+    data object Settings : SheetState
+    data object SessionSwitcher : SheetState
     data class Preview(val id: String) : SheetState
 }
 
@@ -74,8 +76,12 @@ data class SessionUi(
     val workingDir: String,
     val pty: PtyState,
     val attachments: List<AttachmentUi> = emptyList(),
-    val missingAgentCommand: String? = null
-)
+    val missingAgentCommand: String? = null,
+    val customTitle: String? = null
+) {
+    fun displayTitle(defaultLabel: String): String =
+        customTitle?.takeIf { it.isNotBlank() } ?: defaultLabel
+}
 
 @Immutable
 data class VaultProfileUi(
@@ -113,6 +119,11 @@ data class AppUiState(
     val lastProfileId: String? = null,
     val homePath: String = "",
     val glassMode: GlassMode = GlassMode.On,
+    val accentPreset: AccentPreset = AccentPreset.Cobalt,
+    val terminalScheme: TerminalScheme = TerminalScheme.Obsidian,
+    val snippets: List<SnippetItem> = SnippetsStore.DEFAULT_SNIPPETS,
+    val installedAgents: Map<Agent, Boolean> = emptyMap(),
+    val actionTrayOpen: Boolean = false,
     val isPowerSave: Boolean = false,
     val keepAliveEnabled: Boolean = true,
     val wakeLockHeld: Boolean = false,
@@ -130,6 +141,9 @@ data class AppUiState(
 
     val effectiveGlassMode: GlassMode
         get() = GlassSettingsStore.resolveEffectiveMode(glassMode, isPowerSave)
+
+    val needsBatteryAttention: Boolean
+        get() = keepAliveEnabled && !batteryUnrestricted
 }
 
 @Immutable

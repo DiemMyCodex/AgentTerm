@@ -33,6 +33,7 @@ import com.termux.state.GlassSettingsStore
 import com.termux.state.KeepAlivePolicy
 import com.termux.state.PtySpawner
 import com.termux.state.SessionViewModel
+import com.termux.ui.AgentTermCallbacks
 import com.termux.ui.AgentTermScreen
 import com.termux.ui.terminal.ImeInsets
 import com.termux.ui.theme.AgentTermTheme
@@ -44,9 +45,7 @@ class TermuxActivity : ComponentActivity() {
     private var reloadReceiverRegistered = false
 
     private val reloadReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            viewModel.bumpExtraKeysReload()
-        }
+        override fun onReceive(context: Context?, intent: Intent?) = viewModel.bumpExtraKeysReload()
     }
 
     private val serviceConnection = object : ServiceConnection {
@@ -55,9 +54,7 @@ class TermuxActivity : ComponentActivity() {
             viewModel.onServiceBound(binder.service)
         }
 
-        override fun onServiceDisconnected(name: ComponentName?) {
-            viewModel.onServiceUnbound()
-        }
+        override fun onServiceDisconnected(name: ComponentName?) = viewModel.onServiceUnbound()
     }
 
     private val storagePermissionLauncher = registerForActivityResult(
@@ -68,8 +65,7 @@ class TermuxActivity : ComponentActivity() {
         if (granted) TermuxInstaller.setupStorageSymlinks(this)
         viewModel.onStoragePermissionUpdated()
         if (!granted && !ActivityCompat.shouldShowRequestPermissionRationale(
-                this,
-                Manifest.permission.WRITE_EXTERNAL_STORAGE
+                this, Manifest.permission.WRITE_EXTERNAL_STORAGE
             )
         ) {
             openAppSettings()
@@ -111,56 +107,74 @@ class TermuxActivity : ComponentActivity() {
                 AgentTermScreen(
                     state = state,
                     terminalSession = viewModel.terminalSessionFor(state.activeId),
-                    fontSizeSp = state.fontSizeSp,
-                    onFontSizeChange = viewModel::setFontSizeSp,
-                    onBindView = viewModel::bindTerminalView,
-                    onUnbindView = viewModel::unbindTerminalView,
-                    onSelectSession = viewModel::selectSession,
-                    onCloseSession = viewModel::closeSession,
-                    onOpenLauncher = viewModel::openLauncher,
-                    onQuickLaunchShell = viewModel::launchShellQuick,
-                    onOpenVault = viewModel::openVault,
-                    onSelectGlassMode = viewModel::setGlassMode,
-                    onOpenPreview = viewModel::openPreview,
-                    onDismissSheet = viewModel::dismissSheet,
-                    onPickProjectFolder = { folderPickerLauncher.launch(null) },
-                    onLaunchAgent = viewModel::launchAgent,
-                    onRestartSession = viewModel::restartActiveSession,
-                    onGrantStorage = ::requestStorageAccess,
-                    onFixBattery = { KeepAlivePolicy.requestUnrestrictedBattery(this) },
-                    onToggleKeepAlive = { viewModel.setKeepAliveEnabled(!state.keepAliveEnabled) },
-                    onOpenAppNetworkSettings = { KeepAlivePolicy.openAppInfoSettings(this) },
-                    onCopyInstallCommand = ::runOrCopyInstallCommand,
-                    onDismissBanner = viewModel::dismissBanner,
-                    onPickImage = ::pickAttachmentImage,
-                    onPickFile = { filePickerLauncher.launch(arrayOf("*/*")) },
-                    onPasteImage = ::pasteImageFromClipboard,
-                    onRetryAttachment = viewModel::retryAttachment,
-                    onRemoveAttachment = viewModel::removeAttachment,
-                    onSendEscape = { viewModel.sendRaw("\u001b") },
-                    onSendTab = { viewModel.sendRaw("\t") },
-                    onSendCtrlC = { viewModel.sendRaw("\u0003") },
-                    onSendUp = { viewModel.sendArrow(PtySpawner.ArrowDirection.Up) },
-                    onSendDown = { viewModel.sendArrow(PtySpawner.ArrowDirection.Down) },
-                    onSendLeft = { viewModel.sendArrow(PtySpawner.ArrowDirection.Left) },
-                    onSendRight = { viewModel.sendArrow(PtySpawner.ArrowDirection.Right) },
-                    onSendSlash = { viewModel.sendRaw("/") },
-                    onPaste = viewModel::pasteClipboard,
-                    onRetryVaultLoad = viewModel::loadVault,
-                    onTestVaultProfile = viewModel::testVaultProfile,
-                    onSaveVaultProfile = viewModel::saveVaultProfile,
-                    onDeleteVaultProfile = viewModel::deleteVaultProfile
+                    cb = buildCallbacks(state.keepAliveEnabled)
                 )
             }
         }
 
-        TermuxInstaller.setupBootstrapIfNeeded(this) {
-            viewModel.onBootstrapReady()
-        }
+        TermuxInstaller.setupBootstrapIfNeeded(this) { viewModel.onBootstrapReady() }
         val serviceIntent = Intent(this, TermuxService::class.java)
         startService(serviceIntent)
         serviceBound = bindService(serviceIntent, serviceConnection, Context.BIND_AUTO_CREATE)
     }
+
+    private fun buildCallbacks(keepAliveEnabled: Boolean) = AgentTermCallbacks(
+        onFontSizeChange = viewModel::setFontSizeSp,
+        onBindView = viewModel::bindTerminalView,
+        onUnbindView = viewModel::unbindTerminalView,
+        onSelectSession = viewModel::selectSession,
+        onRenameSession = viewModel::renameSession,
+        onRestartSessionById = viewModel::restartSession,
+        onDuplicateSession = viewModel::duplicateSession,
+        onCloseSession = viewModel::closeSession,
+        onCloseAllSessions = viewModel::closeAllSessions,
+        onOpenLauncher = viewModel::openLauncher,
+        onOpenSwitcher = viewModel::openSwitcher,
+        onOpenSettings = viewModel::openSettings,
+        onQuickLaunchAgent = viewModel::quickLaunchAgent,
+        onQuickLaunchShell = viewModel::launchShellQuick,
+        onOpenVault = viewModel::openVault,
+        onSelectGlassMode = viewModel::setGlassMode,
+        onSelectAccentPreset = viewModel::setAccentPreset,
+        onSelectTerminalScheme = viewModel::setTerminalScheme,
+        onOpenPreview = viewModel::openPreview,
+        onDismissSheet = viewModel::dismissSheet,
+        onPickProjectFolder = { folderPickerLauncher.launch(null) },
+        onLaunchAgent = viewModel::launchAgent,
+        onRestartSession = viewModel::restartActiveSession,
+        onGrantStorage = ::requestStorageAccess,
+        onFixBattery = { KeepAlivePolicy.requestUnrestrictedBattery(this) },
+        onToggleKeepAlive = { viewModel.setKeepAliveEnabled(!keepAliveEnabled) },
+        onOpenAppNetworkSettings = { KeepAlivePolicy.openAppInfoSettings(this) },
+        onCopyInstallCommand = ::runOrCopyInstallCommand,
+        onDismissBanner = viewModel::dismissBanner,
+        onPickImage = ::pickAttachmentImage,
+        onPickFile = { filePickerLauncher.launch(arrayOf("*/*")) },
+        onPasteImage = ::pasteImageFromClipboard,
+        onRetryAttachment = viewModel::retryAttachment,
+        onRemoveAttachment = viewModel::removeAttachment,
+        onSendEscape = { viewModel.sendRaw("\u001b") },
+        onSendTab = { viewModel.sendRaw("\t") },
+        onSendCtrlC = { viewModel.sendRaw("\u0003") },
+        onSendEnter = { viewModel.sendRaw("\r") },
+        onSendShiftTab = { viewModel.sendRaw("\u001b[Z") },
+        onSendHome = { viewModel.sendRaw("\u001b[H") },
+        onSendEnd = { viewModel.sendRaw("\u001b[F") },
+        onSendUp = { viewModel.sendArrow(PtySpawner.ArrowDirection.Up) },
+        onSendDown = { viewModel.sendArrow(PtySpawner.ArrowDirection.Down) },
+        onSendLeft = { viewModel.sendArrow(PtySpawner.ArrowDirection.Left) },
+        onSendRight = { viewModel.sendArrow(PtySpawner.ArrowDirection.Right) },
+        onSendSlash = { viewModel.sendRaw("/") },
+        onPaste = viewModel::pasteClipboard,
+        onToggleActionTray = viewModel::toggleActionTray,
+        onRunSnippet = viewModel::runSnippet,
+        onAddSnippet = viewModel::addSnippet,
+        onDeleteSnippet = viewModel::deleteSnippet,
+        onRetryVaultLoad = viewModel::loadVault,
+        onTestVaultProfile = viewModel::testVaultProfile,
+        onSaveVaultProfile = viewModel::saveVaultProfile,
+        onDeleteVaultProfile = viewModel::deleteVaultProfile
+    )
 
     override fun onResume() {
         super.onResume()
@@ -193,19 +207,12 @@ class TermuxActivity : ComponentActivity() {
 
     private fun requestStorageAccess() {
         storagePermissionLauncher.launch(
-            arrayOf(
-                Manifest.permission.READ_EXTERNAL_STORAGE,
-                Manifest.permission.WRITE_EXTERNAL_STORAGE
-            )
+            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         )
     }
 
     private fun openAppSettings() {
-        val intent = Intent(
-            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.fromParts("package", packageName, null)
-        )
-        startActivity(intent)
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
     }
 
     private fun runOrCopyInstallCommand(command: String) {
@@ -220,9 +227,7 @@ class TermuxActivity : ComponentActivity() {
         val canUsePhotoPicker = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ||
             ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(this)
         if (canUsePhotoPicker) {
-            photoPickerLauncher.launch(
-                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-            )
+            photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         } else {
             imageFallbackLauncher.launch(arrayOf("image/*"))
         }
@@ -230,8 +235,7 @@ class TermuxActivity : ComponentActivity() {
 
     private fun pasteImageFromClipboard() {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        val clip = cm?.primaryClip
-        val uri = clip?.let { data ->
+        val uri = cm?.primaryClip?.let { data ->
             (0 until data.itemCount).firstNotNullOfOrNull { index -> data.getItemAt(index).uri }
         }
         val mime = uri?.let { contentResolver.getType(it) }
@@ -246,28 +250,19 @@ class TermuxActivity : ComponentActivity() {
         uri ?: return null
         val docId = DocumentsContract.getTreeDocumentId(uri) ?: return null
         val parts = docId.split(":", limit = 2)
-        if (parts.size == 2 && parts[0].equals("primary", ignoreCase = true)) {
-            return "/sdcard/${parts[1]}"
-        }
-        return null
+        return if (parts.size == 2 && parts[0].equals("primary", ignoreCase = true)) "/sdcard/${parts[1]}" else null
     }
 
     companion object {
         @JvmStatic
         fun newInstance(context: Context): Intent =
-            Intent(context, TermuxActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
+            Intent(context, TermuxActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
 
         @JvmStatic
-        fun startTermuxActivity(context: Context) {
-            context.startActivity(newInstance(context))
-        }
+        fun startTermuxActivity(context: Context) = context.startActivity(newInstance(context))
 
         @Suppress("UNUSED_PARAMETER")
         @JvmStatic
-        fun updateTermuxActivityStyling(context: Context, recreate: Boolean) {
-            // Compose theme is locked to dark Tokens; no dynamic Activity recreation needed.
-        }
+        fun updateTermuxActivityStyling(context: Context, recreate: Boolean) = Unit
     }
 }

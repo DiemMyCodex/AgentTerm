@@ -22,13 +22,16 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.res.ResourcesCompat
 import com.termux.R
 import com.termux.shared.termux.extrakeys.ExtraKeysView
+import com.termux.state.AccentPreset
 import com.termux.state.Agent
+import com.termux.state.AgentCatalog
 import com.termux.state.BannerState
 import com.termux.state.CtrlKeyController
 import com.termux.state.GlassSettingsStore
 import com.termux.state.PtySpawner
 import com.termux.state.PtyState
 import com.termux.state.SessionUi
+import com.termux.state.TerminalScheme
 import com.termux.terminal.TerminalSession
 import com.termux.ui.theme.AgentTypography
 import com.termux.ui.theme.LocalGlassTheme
@@ -42,6 +45,9 @@ class TerminalViewportHolder {
     var extraKeysView: ExtraKeysView? = null
     var attachedSessionId: String? = null
     var appliedFontPx: Int = -1
+    var appliedThemeKey: String = ""
+    var terminalScheme: TerminalScheme = TerminalScheme.Obsidian
+    var accentPreset: AccentPreset = AccentPreset.Cobalt
     var onTap: () -> Unit = {}
     val ctrlKeys = CtrlKeyController()
 
@@ -73,9 +79,13 @@ fun TerminalViewport(
     onFontSizeChange: (Int) -> Unit,
     isSheetOpen: Boolean,
     banner: BannerState?,
+    recentProjects: List<String>,
+    homePath: String,
+    installedAgents: Map<Agent, Boolean>,
     holder: TerminalViewportHolder,
     onBindView: (TerminalView) -> Unit,
     onUnbindView: (TerminalView) -> Unit,
+    onQuickLaunchAgent: (Agent, String) -> Unit,
     onLaunchAgent: () -> Unit,
     onRestartSession: () -> Unit,
     onGrantStorage: () -> Unit,
@@ -99,15 +109,16 @@ fun TerminalViewport(
             context.resources.displayMetrics
         ).toInt().coerceAtLeast(12)
     }
-
     val monoTypeface = remember(context) {
         ResourcesCompat.getFont(context, R.font.jetbrains_mono_regular) ?: Typeface.MONOSPACE
     }
+    val themeKey = "${glass.terminalScheme.name}:${glass.accentPreset.name}"
+
+    holder.terminalScheme = glass.terminalScheme
+    holder.accentPreset = glass.accentPreset
 
     DisposableEffect(Unit) {
-        onDispose {
-            holder.view?.let(onUnbindView)
-        }
+        onDispose { holder.view?.let(onUnbindView) }
     }
 
     Box(
@@ -116,7 +127,13 @@ fun TerminalViewport(
             .background(glass.viewportFill())
     ) {
         if (activeSession == null || terminalSession == null) {
-            EmptyState(onLaunchAgent = onLaunchAgent)
+            EmptyState(
+                recentProjects = recentProjects,
+                homePath = homePath,
+                installedAgents = installedAgents,
+                onQuickLaunchAgent = onQuickLaunchAgent,
+                onLaunchAgent = onLaunchAgent
+            )
         } else {
             val activeId = activeSession.id
             val showStartingOverlay = activeSession.pty is PtyState.Starting
@@ -126,7 +143,7 @@ fun TerminalViewport(
                     .fillMaxSize()
                     .padding(horizontal = Tokens.space8),
                 factory = { ctx ->
-                    applyDefaultTerminalPalette()
+                    applyDefaultTerminalPalette(glass.terminalScheme, glass.accentPreset)
                     TerminalView(ctx, null).apply {
                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
                         setTerminalViewClient(
@@ -156,6 +173,7 @@ fun TerminalViewport(
                         }
                         holder.view = this
                         holder.appliedFontPx = fontSizePx
+                        holder.appliedThemeKey = themeKey
                         onBindView(this)
                     }
                 },
@@ -167,13 +185,19 @@ fun TerminalViewport(
                         view.setTextSize(fontSizePx)
                         holder.appliedFontPx = fontSizePx
                     }
-                    if (holder.attachedSessionId != activeId || view.currentSession !== terminalSession) {
+                    val needsAttach = holder.attachedSessionId != activeId || view.currentSession !== terminalSession
+                    if (needsAttach) {
                         holder.attachedSessionId = activeId
                         view.attachSession(terminalSession)
-                        applySessionPalette(terminalSession.emulator?.mColors)
+                    }
+                    if (needsAttach || holder.appliedThemeKey != themeKey) {
+                        holder.appliedThemeKey = themeKey
+                        applyDefaultTerminalPalette(glass.terminalScheme, glass.accentPreset)
+                        applySessionPalette(terminalSession.emulator?.mColors, glass.terminalScheme, glass.accentPreset)
                         view.post {
-                            view.updateSize()
+                            if (needsAttach) view.updateSize()
                             view.onScreenUpdated()
+                            view.invalidate()
                         }
                     }
                 }
@@ -210,13 +234,7 @@ fun TerminalViewport(
 @Composable
 private fun StartingOverlay(agent: Agent) {
     val glass = LocalGlassTheme.current
-    val agentName = when (agent) {
-        Agent.OpenCode -> stringResource(R.string.agent_opencode)
-        Agent.ClaudeCode -> stringResource(R.string.agent_claude_code)
-        Agent.Agy -> stringResource(R.string.agent_agy)
-        Agent.Codex -> stringResource(R.string.agent_codex)
-        Agent.Shell -> stringResource(R.string.agent_shell)
-    }
+    val agentName = stringResource(AgentCatalog.labelRes(agent))
     Box(
         modifier = Modifier
             .fillMaxSize()

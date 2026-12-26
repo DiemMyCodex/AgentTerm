@@ -5,10 +5,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,7 +39,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.state.Agent
+import com.termux.state.AgentCatalog
 import com.termux.state.VaultProfileUi
+import com.termux.ui.icons.AgentIcons
 import com.termux.ui.icons.Lucide
 import com.termux.ui.theme.AgentTypography
 import com.termux.ui.theme.LocalGlassTheme
@@ -54,6 +56,7 @@ import com.termux.ui.theme.pressSpringScale
 fun AgentOptionRow(
     agent: Agent,
     selected: Boolean,
+    installed: Boolean?,
     stroke: Dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -62,13 +65,8 @@ fun AgentOptionRow(
     val glass = LocalGlassTheme.current
     val animate = remember(context) { isAnimatorEnabled(context) }
     val shape = RoundedCornerShape(glass.cardRadius())
-    val title = when (agent) {
-        Agent.OpenCode -> stringResource(R.string.agent_opencode)
-        Agent.ClaudeCode -> stringResource(R.string.agent_claude_code)
-        Agent.Agy -> stringResource(R.string.agent_agy)
-        Agent.Codex -> stringResource(R.string.agent_codex)
-        Agent.Shell -> stringResource(R.string.agent_shell)
-    }
+    val title = stringResource(AgentCatalog.labelRes(agent))
+    val agentTint = Tokens.agentColor(agent)
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -76,7 +74,6 @@ fun AgentOptionRow(
         animationSpec = if (animate) tween(90, easing = AppleEaseOut) else snap(),
         label = "agentRowScale"
     )
-
     val checkScale by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
         animationSpec = if (animate) MotionTokens.snappySpring() else snap(),
@@ -86,7 +83,7 @@ fun AgentOptionRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(60.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -96,22 +93,51 @@ fun AgentOptionRow(
             .padding(horizontal = Tokens.space12),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = Lucide.Terminal,
-            contentDescription = null,
-            tint = if (selected) Tokens.textPrimary else Tokens.textSecondary,
-            modifier = Modifier.size(Tokens.iconSize)
-        )
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(agentTint.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = AgentIcons.forAgent(agent),
+                contentDescription = null,
+                tint = agentTint,
+                modifier = Modifier.size(18.dp)
+            )
+        }
         Spacer(modifier = Modifier.width(Tokens.space12))
         Column(modifier = Modifier.weight(1f)) {
             Text(text = title, style = AgentTypography.body, color = Tokens.textPrimary)
-            Text(text = agent.command, style = AgentTypography.monoSmall, color = Tokens.textTertiary)
+            Text(
+                text = "${agent.command}  ·  ${AgentCatalog.description(agent)}",
+                style = AgentTypography.monoMicro,
+                color = Tokens.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (installed != null) {
+            val badgeColor = if (installed) Tokens.statusAlive else Tokens.statusWarn
+            val badgeText = stringResource(
+                if (installed) R.string.agent_status_installed else R.string.agent_status_missing
+            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(badgeColor.copy(alpha = 0.15f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            ) {
+                Text(text = badgeText, style = AgentTypography.monoMicro, color = badgeColor)
+            }
+            Spacer(modifier = Modifier.width(Tokens.space8))
         }
         if (selected || checkScale > 0.02f) {
             Icon(
                 imageVector = Lucide.Check,
                 contentDescription = null,
-                tint = Tokens.accent,
+                tint = glass.accent.primary,
                 modifier = Modifier
                     .size(Tokens.iconSize)
                     .graphicsLayer {
@@ -216,6 +242,7 @@ fun InlineProfileList(
 
 @Composable
 private fun ProfileInlineRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    val glass = LocalGlassTheme.current
     val source = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
@@ -236,7 +263,7 @@ private fun ProfileInlineRow(label: String, selected: Boolean, onClick: () -> Un
             Icon(
                 imageVector = Lucide.Check,
                 contentDescription = null,
-                tint = Tokens.accent,
+                tint = glass.accent.primary,
                 modifier = Modifier.size(16.dp)
             )
         }

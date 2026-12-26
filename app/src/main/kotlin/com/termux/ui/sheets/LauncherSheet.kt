@@ -28,10 +28,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import com.termux.R
 import com.termux.state.Agent
+import com.termux.state.AgentCatalog
 import com.termux.state.GlassSettingsStore
 import com.termux.state.VaultProfileUi
 import com.termux.ui.theme.AgentTypography
+import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
+import com.termux.ui.theme.chipRadius
+import com.termux.ui.theme.glassThinSurface
 import com.termux.ui.theme.pressSpringScale
 import com.termux.ui.theme.staggeredEntrance
 
@@ -42,11 +46,14 @@ fun LauncherSheet(
     homePath: String = "",
     initialAgent: Agent = Agent.OpenCode,
     initialProfileId: String? = null,
+    installedAgents: Map<Agent, Boolean> = emptyMap(),
     profiles: List<VaultProfileUi>,
     onPickProjectFolder: () -> Unit,
+    onCopyInstallCommand: (String) -> Unit = {},
     onLaunch: (agent: Agent, projectPath: String, profile: VaultProfileUi?) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val glass = LocalGlassTheme.current
     val stroke = Tokens.hairlineWidth(LocalDensity.current)
     var selectedAgent by remember(initialAgent) { mutableStateOf(initialAgent) }
     var customProjectPicked by remember { mutableStateOf(false) }
@@ -61,6 +68,11 @@ fun LauncherSheet(
     }
     var expandProfiles by remember { mutableStateOf(false) }
     val noneLabel = stringResource(R.string.launcher_env_none)
+    val selectedMissingCmd = if (installedAgents[selectedAgent] == false) {
+        AgentCatalog.installCommandOrNull(selectedAgent)
+    } else {
+        null
+    }
 
     SheetScaffold(onDismiss = onDismiss) { requestDismiss ->
         Column(
@@ -81,6 +93,7 @@ fun LauncherSheet(
                     AgentOptionRow(
                         agent = agent,
                         selected = selectedAgent == agent,
+                        installed = installedAgents[agent],
                         stroke = stroke,
                         modifier = Modifier.staggeredEntrance(index = idx, key = agent),
                         onClick = {
@@ -93,6 +106,40 @@ fun LauncherSheet(
                                 }
                             }
                         }
+                    )
+                }
+            }
+
+            if (selectedMissingCmd != null) {
+                val copySrc = remember { MutableInteractionSource() }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = Tokens.actionKeyMin)
+                        .pressSpringScale(copySrc)
+                        .glassThinSurface(glass = glass, shape = RoundedCornerShape(glass.chipRadius()), solidStroke = stroke)
+                        .clickable(
+                            interactionSource = copySrc,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = { onCopyInstallCommand(selectedMissingCmd) }
+                        )
+                        .padding(horizontal = Tokens.space12, vertical = Tokens.space8),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = selectedMissingCmd,
+                        style = AgentTypography.monoMicro,
+                        color = Tokens.statusWarn,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = stringResource(R.string.action_copy_install),
+                        style = AgentTypography.caption,
+                        color = glass.accent.primary
                     )
                 }
             }
@@ -168,6 +215,7 @@ fun LauncherSheet(
 
 @Composable
 private fun RecentProjectRow(path: String, selected: Boolean, onClick: () -> Unit) {
+    val glass = LocalGlassTheme.current
     val source = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
@@ -182,7 +230,7 @@ private fun RecentProjectRow(path: String, selected: Boolean, onClick: () -> Uni
         Text(
             text = path,
             style = AgentTypography.monoSmall,
-            color = if (selected) Tokens.accent else Tokens.textSecondary,
+            color = if (selected) glass.accent.primary else Tokens.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.StartEllipsis
         )

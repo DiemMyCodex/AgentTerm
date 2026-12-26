@@ -6,11 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,7 +26,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.termux.R
-import com.termux.state.GlassMode
 import com.termux.state.VaultProfileUi
 import com.termux.state.VaultScreenState
 import com.termux.state.VaultTestStatus
@@ -38,7 +34,6 @@ import com.termux.ui.theme.AgentTypography
 import com.termux.ui.theme.LocalGlassTheme
 import com.termux.ui.theme.Tokens
 import com.termux.ui.theme.cardRadius
-import com.termux.ui.theme.chipRadius
 import com.termux.ui.theme.glassThinSurface
 import com.termux.ui.theme.pressSpringScale
 import com.termux.ui.theme.staggeredEntrance
@@ -46,14 +41,6 @@ import com.termux.ui.theme.staggeredEntrance
 @Composable
 fun VaultSheet(
     state: VaultScreenState,
-    glassMode: GlassMode,
-    keepAliveEnabled: Boolean = true,
-    wakeLockHeld: Boolean = false,
-    batteryUnrestricted: Boolean = true,
-    onSelectGlassMode: (GlassMode) -> Unit,
-    onToggleKeepAlive: () -> Unit = {},
-    onFixBattery: () -> Unit = {},
-    onOpenAppNetworkSettings: () -> Unit = {},
     onRetryLoad: () -> Unit,
     onTestProfile: (VaultProfileUi) -> Unit,
     onSaveProfile: (id: String?, name: String, baseUrl: String, apiKey: String) -> Unit,
@@ -148,75 +135,6 @@ fun VaultSheet(
                             modifier = Modifier.staggeredEntrance(index = idx, key = profile.id)
                         )
                     }
-                }
-            }
-
-            if (!isCreating && editingProfile == null) {
-                Spacer(modifier = Modifier.height(Tokens.space4))
-                KeepAliveSection(
-                    keepAliveEnabled = keepAliveEnabled,
-                    wakeLockHeld = wakeLockHeld,
-                    batteryUnrestricted = batteryUnrestricted,
-                    onToggleKeepAlive = onToggleKeepAlive,
-                    onFixBattery = onFixBattery,
-                    onOpenNetworkSettings = onOpenAppNetworkSettings
-                )
-                Spacer(modifier = Modifier.height(Tokens.space4))
-                OptionRowSelector(
-                    title = stringResource(R.string.vault_glass_section),
-                    options = listOf(
-                        GlassMode.On to stringResource(R.string.glass_on),
-                        GlassMode.Reduced to stringResource(R.string.glass_reduced),
-                        GlassMode.Off to stringResource(R.string.glass_off)
-                    ),
-                    selected = glassMode,
-                    onSelect = onSelectGlassMode
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun <T> OptionRowSelector(
-    title: String,
-    options: List<Pair<T, String>>,
-    selected: T,
-    onSelect: (T) -> Unit
-) {
-    val glass = LocalGlassTheme.current
-    val stroke = Tokens.hairlineWidth(LocalDensity.current)
-    val chipShape = RoundedCornerShape(glass.chipRadius())
-    Column(verticalArrangement = Arrangement.spacedBy(Tokens.space8)) {
-        Text(
-            text = title,
-            style = AgentTypography.caption,
-            color = Tokens.textTertiary
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.space8)) {
-            options.forEach { (value, label) ->
-                val isSelected = selected == value
-                val chipSource = remember { MutableInteractionSource() }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = Tokens.actionKeyMin)
-                        .pressSpringScale(chipSource)
-                        .glassThinSurface(glass = glass, shape = chipShape, solidStroke = stroke, selected = isSelected)
-                        .clickable(
-                            interactionSource = chipSource,
-                            indication = null,
-                            role = Role.RadioButton,
-                            onClick = { onSelect(value) }
-                        )
-                        .padding(horizontal = Tokens.space8),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = label,
-                        style = AgentTypography.label,
-                        color = if (isSelected) Tokens.textPrimary else Tokens.textSecondary
-                    )
                 }
             }
         }
